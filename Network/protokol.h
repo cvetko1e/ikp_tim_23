@@ -38,5 +38,13 @@ int Protokol_Serijalizuj(const Poruka* p, uint8_t* buf, int kapacitet);
 ///   0  u baferu još nema cele poruke; bafer se ne menja
 ///  -1  greška formata: nepoznat ili interni tip, pogrešna dužina za tip ili nedozvoljena
 ///      vrednost polja; bafer se ne menja, a vezu treba zatvoriti
-/// Smer poruke i dozvoljenost u datom stanju veze proverava obrada (A4, A6), ne protokol.
+///
+/// Podela odgovornosti (PODELA_RADA 5.1 i 5.2): protokol proverava samo format. Sledeća pravila
+/// sadržaja protokol propušta, a proverava ih obrada koja prima poruku (A4 u Agregatoru,
+/// A6 u Izvoru, K10 u Potrošaču):
+///  - smer poruke i dozvoljenost u datom stanju veze (npr. POWER_REQ pre REGISTER_ACK);
+///  - POWER_REQ: snaga > 0 i jedinstven req_id po vezi;
+///  - REGISTER: budžet 0 za uređaj, ID u opsegu uloge;
+///  - POWER_RESP: snaga 0 kada je odobreno = 0;
+///  - RELEASE od agregatora: 0 < snaga <= dodeljeno tom detetu.
 int Protokol_Izvuci(KruzniBafer* rx, Poruka* p);

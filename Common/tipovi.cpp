@@ -8,6 +8,19 @@ Poruka Poruka_Napravi(TipPoruke tip)
     memset(&p, 0, sizeof(p));
     p.tip = tip;
     p.veza.soket = INVALID_SOCKET;
+
+    // Aktivira član unije koji odgovara tipu, da čitanje tela odmah posle pravljenja
+    // poruke ne bi čitalo neaktivan član (nedefinisano ponašanje u C++17).
+    switch (tip) {
+    case TipPoruke::REGISTER:     p.telo.reg = TeloRegister{};       break;
+    case TipPoruke::REGISTER_ACK: p.telo.ack = TeloRegisterAck{};    break;
+    case TipPoruke::POWER_REQ:    p.telo.req = TeloPowerReq{};       break;
+    case TipPoruke::POWER_RESP:   p.telo.resp = TeloPowerResp{};     break;
+    case TipPoruke::RELEASE:      p.telo.rel = TeloRelease{};        break;
+    case TipPoruke::STATUS:       p.telo.status = TeloStatus{};      break;
+    case TipPoruke::REVOKE:       p.telo.revoke = TeloRevoke{};      break;
+    default:                                                         break;
+    }
     return p;
 }
 

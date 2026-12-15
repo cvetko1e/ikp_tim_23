@@ -46,10 +46,11 @@ bool ParsirajCifre(const char* pocetak, const char* kraj, uint64_t* vrednost)
     return true;
 }
 
-/// Traži vrednost opcije: argv[*i + 1] mora postojati. Pomera *i na vrednost.
+/// Traži vrednost opcije: argv[*i + 1] mora postojati i ne sme biti sledeća opcija
+/// (npr. "--csv --spor" je greška, a ne putanja "--spor"). Pomera *i na vrednost.
 const char* UzmiVrednost(int argc, char** argv, int* i, char* greska, size_t kap)
 {
-    if (*i + 1 >= argc) {
+    if (*i + 1 >= argc || strncmp(argv[*i + 1], "--", 2) == 0) {
         PostaviGresku(greska, kap, "nedostaje vrednost za opciju", argv[*i]);
         return nullptr;
     }

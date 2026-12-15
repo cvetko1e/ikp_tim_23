@@ -150,7 +150,9 @@ TEST(Protokol_DuzineTela)
     for (TipPoruke t : kInterniTipovi) {
         PROVERI_JEDNAKO(-1, Protokol_DuzinaTela(t));
     }
-    PROVERI_JEDNAKO(36, MAX_PORUKA_B);
+    // Konstanta se proverava pri prevođenju; PROVERI_JEDNAKO nad dve konstante bi pod
+    // MSVC /W4 dao C4127 (uslov je konstantan), a /WX to pretvara u grešku.
+    static_assert(MAX_PORUKA_B == 36, "najduza poruka je STATUS: 4 + 32 B");
 }
 
 TEST(Protokol_PrimerBajtovaIzDizajna)
@@ -210,11 +212,21 @@ TEST(Protokol_LokalnaPoljaSeNePrenose)
 {
     KruzniBafer kb;
     PROVERI(KruzniBafer_Inicijalizuj(&kb, 64));
-    Poruka p = PrimerZaTip(TipPoruke::POWER_REQ);
+    // Ista poruka sa i bez lokalnih polja mora dati iste bajtove na mreži.
+    const Poruka bez_lokalnih = PrimerZaTip(TipPoruke::POWER_REQ);
+    Poruka p = bez_lokalnih;
     p.veza.soket = 1234;
     p.veza.broj = 77;
     p.vreme_prijema_ms = 999;
     p.trag = 5;
+    uint8_t ocekivano[MAX_PORUKA_B];
+    uint8_t dobijeno[MAX_PORUKA_B];
+    const int n_ocekivano = Protokol_Serijalizuj(&bez_lokalnih, ocekivano, MAX_PORUKA_B);
+    const int n_dobijeno = Protokol_Serijalizuj(&p, dobijeno, MAX_PORUKA_B);
+    PROVERI_JEDNAKO(16, n_ocekivano);
+    PROVERI_JEDNAKO(n_ocekivano, n_dobijeno);
+    PROVERI(memcmp(ocekivano, dobijeno, static_cast<size_t>(n_ocekivano)) == 0);
+
     PROVERI(Posalji(&kb, &p) > 0);
     Poruka q;
     PROVERI_JEDNAKO(1, Protokol_Izvuci(&kb, &q));
@@ -257,11 +269,16 @@ TEST(Protokol_ViseporukaUJednomPrijemu)
     const Poruka treca = PrimerZaTip(TipPoruke::REGISTER);
 
     uint8_t tok[3 * MAX_PORUKA_B];
-    int duzina = 0;
-    duzina += Protokol_Serijalizuj(&prva, tok + duzina, static_cast<int>(sizeof(tok)) - duzina);
-    duzina += Protokol_Serijalizuj(&druga, tok + duzina, static_cast<int>(sizeof(tok)) - duzina);
-    const int pocetak_trece = duzina;
-    duzina += Protokol_Serijalizuj(&treca, tok + duzina, static_cast<int>(sizeof(tok)) - duzina);
+    // Svaka dužina se proverava pre upotrebe, da regresija ne bi pisala van niza.
+    const int kap = static_cast<int>(sizeof(tok));
+    const int n1 = Protokol_Serijalizuj(&prva, tok, kap);
+    PROVERI_JEDNAKO(16, n1);
+    const int n2 = Protokol_Serijalizuj(&druga, tok + n1, kap - n1);
+    PROVERI_JEDNAKO(12, n2);
+    const int pocetak_trece = n1 + n2;
+    const int n3 = Protokol_Serijalizuj(&treca, tok + pocetak_trece, kap - pocetak_trece);
+    PROVERI_JEDNAKO(13, n3);
+    const int duzina = pocetak_trece + n3;
     UpisiBajtove(&kb, tok, static_cast<uint32_t>(pocetak_trece + 5));
 
     Poruka q;

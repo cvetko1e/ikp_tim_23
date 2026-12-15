@@ -194,3 +194,24 @@ TEST(Konfig_Potrosac)
         PROVERI(!Konfig_Potrosac(argc, argv, &k, greska, sizeof(greska)));
     }
 }
+
+TEST(Konfig_OpcijaNijeVrednost)
+{
+    // "--csv --spor": --spor je sledeća opcija, a ne putanja za --csv.
+    KonfigPotrosaca k;
+    char greska[200] = "";
+    ARGV(A("Potrosac.exe"), A("--agregator"), A("127.0.0.1:5000"), A("--prvi-id"), A("1000"),
+         A("--csv"), A("--spor"));
+    PROVERI(!Konfig_Potrosac(argc, argv, &k, greska, sizeof(greska)));
+    PROVERI(strstr(greska, "--csv") != nullptr);
+}
+
+TEST(Tipovi_NapraviAktiviraTeloTipa)
+{
+    const Poruka ack = Poruka_Napravi(TipPoruke::REGISTER_ACK);
+    PROVERI(ack.telo.ack.status == StatusRegistracije::PRIHVACEN);
+    PROVERI_JEDNAKO(0, ack.telo.ack.parent_id);
+    const Poruka status = Poruka_Napravi(TipPoruke::STATUS);
+    PROVERI_JEDNAKO(0, status.telo.status.W);
+    PROVERI_JEDNAKO(0, status.telo.status.br_dece);
+}

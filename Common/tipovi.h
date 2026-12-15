@@ -132,7 +132,8 @@ struct Poruka {
     } telo;
 };
 
-/// Vraća poruku zadatog tipa u kojoj su sva ostala polja 0.
+/// Vraća poruku zadatog tipa u kojoj su sva ostala polja 0, osim veza.soket,
+/// koji je INVALID_SOCKET (veza.broj = 0 znači da poruka nije vezana ni za jednu vezu).
 Poruka Poruka_Napravi(TipPoruke tip);
 
 /// Da li je tip mrežna poruka (1–7). Interne i nepoznate poruke vraćaju false.

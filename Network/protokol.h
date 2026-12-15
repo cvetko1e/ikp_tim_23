@@ -32,8 +32,9 @@ int Protokol_DuzinaTela(TipPoruke tip);
 int Protokol_Serijalizuj(const Poruka* p, uint8_t* buf, int kapacitet);
 
 /// Vadi jednu celu poruku sa početka rx bafera.
-///   1  poruka je u *p (tip i telo; lokalna polja veza, vreme_prijema_ms i trag su 0)
-///      i uklonjena je iz bafera
+///   1  poruka je u *p i uklonjena je iz bafera. Popunjeni su tip i telo; lokalna polja su
+///      kao posle Poruka_Napravi (veza = {INVALID_SOCKET, 0}, vreme_prijema_ms = 0, trag = 0),
+///      a postavlja ih T_io
 ///   0  u baferu još nema cele poruke; bafer se ne menja
 ///  -1  greška formata: nepoznat ili interni tip, pogrešna dužina za tip ili nedozvoljena
 ///      vrednost polja; bafer se ne menja, a vezu treba zatvoriti

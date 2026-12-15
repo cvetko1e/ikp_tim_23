@@ -45,6 +45,7 @@ struct Red {
 bool Red_Inicijalizuj(Red* red, uint32_t pocetni_kapacitet, uint32_t max_kapacitet);
 
 /// Oslobađa niz i sinhronizacione objekte. Poziva se tek kada nijedna nit više ne koristi red.
+/// Ponovljeni poziv nad već oslobođenim redom nema efekta.
 void Red_Oslobodi(Red* red);
 
 /// Stavlja kopiju poruke na kraj reda. Ako je red pun, čeka dok se ne oslobodi mesto ili dok

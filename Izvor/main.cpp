@@ -1,12 +1,23 @@
 /**
  * @file main.cpp
- * Izvor: privremena tačka ulaza za M0. Prava logika dolazi u fazama M1 i M2 (PODELA_RADA).
+ * Izvor (Data destination): tačka ulaza. U M0 samo učitava i proverava konfiguraciju;
+ * T_prijem i T_ispis dolaze u M2 (A6).
  */
+
+#include "konfig.h"
 
 #include <stdio.h>
 
-int main()
+int main(int argc, char** argv)
 {
-    printf("Izvor: M0 temelj, program jos nema logiku.\n");
+    KonfigIzvora k;
+    char greska[256];
+    if (!Konfig_Izvor(argc, argv, &k, greska, sizeof(greska))) {
+        fprintf(stderr, "Greska: %s\n\n%s", greska, Konfig_Uputstvo("Izvor"));
+        return 2;
+    }
+    printf("Izvor: port %u, ukupno %u.%03u kW, kasnjenje odgovora %u ms\n",
+           static_cast<unsigned>(k.port), k.ukupno / 1000, k.ukupno % 1000, k.kasnjenje_ms);
+    printf("M0: konfiguracija je ucitana; T_prijem i T_ispis dolaze u M2.\n");
     return 0;
 }

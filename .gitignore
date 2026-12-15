@@ -1,0 +1,25 @@
+# Visual Studio
+.vs/
+x64/
+Debug/
+Release/
+ipch/
+*.user
+*.suo
+*.sdf
+*.VC.db
+*.VC.opendb
+*.aps
+*.ncb
+*.ilk
+*.pdb
+*.obj
+*.tlog
+
+# MinGW build (alati/build_mingw.sh)
+build/
+
+# Merenja i privremeni izlazi
+*.etl
+*.blg
+*.dmp

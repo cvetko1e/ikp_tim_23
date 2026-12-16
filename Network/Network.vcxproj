@@ -36,9 +36,11 @@
   </ImportGroup>
   <ItemGroup>
     <ClInclude Include="protokol.h" />
+    <ClInclude Include="soketi.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="protokol.cpp" />
+    <ClCompile Include="soketi.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Common\Common.vcxproj">

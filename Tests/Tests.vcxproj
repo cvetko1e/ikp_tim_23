@@ -44,6 +44,7 @@
     <ClCompile Include="test_protokol.cpp" />
     <ClCompile Include="test_kruzni_bafer.cpp" />
     <ClCompile Include="test_red.cpp" />
+    <ClCompile Include="test_soketi.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Common\Common.vcxproj">

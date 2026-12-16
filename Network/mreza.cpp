@@ -38,15 +38,30 @@ Poruka Dogadjaj(TipPoruke tip, const IdVeze& id)
     return p;
 }
 
-/// Stavlja događaj u ulazni red. Ako ga red odbije (zatvoren pri gašenju), nit prestaje da čita
-/// i zadržava sve svoje sokete do Mreza_ZaustaviIo (PODELA 5.5, korak 2).
+/// Označava da nit više ne čita: ulazni red je zatvoren ili je počelo zaustavljanje.
+/// Nit zadržava sve svoje sokete do Mreza_ZaustaviIo (PODELA 5.5, korak 2).
+void PrestaniCitanje(NitIo* n)
+{
+    InterlockedExchange(&n->ulaz_zatvoren, 1);
+}
+
+/// Stavlja događaj u ulazni red. Red_Stavi vraća false i kada je red zatvoren i kada nema
+/// memorije za proširenje. Pri nedostatku memorije događaj se ne gubi, nego se upis ponavlja
+/// dok ne uspe ili dok se red ne zatvori. Vraća false samo kada je nit prestala da čita.
 bool Prijavi(NitIo* n, const Poruka* p)
 {
-    if (Red_Stavi(n->mreza->ulaz, p)) {
-        return true;
+    Mreza* m = n->mreza;
+    for (;;) {
+        if (Red_Stavi(m->ulaz, p)) {
+            return true;
+        }
+        if (Red_JeZatvoren(m->ulaz) || Postavljeno(&m->stop_io)) {
+            PrestaniCitanje(n);
+            return false;
+        }
+        InterlockedIncrement64(&m->nema_memorije);
+        Sleep(10);
     }
-    n->ulaz_zatvoren = true;
-    return false;
 }
 
 /// Uklanja vezu sa indeksom `i` iz skupa niti. Soket ostaje otvoren; vlasnik je sada T_obrada,
@@ -136,6 +151,9 @@ bool CitajVezu(NitIo* n, VezaIo* v)
         break;
     }
 
+    // Sve poruke koje su ovim čitanjem postale cele dobijaju isto vreme prijema, uzeto pre
+    // mogućeg čekanja na pun ulazni red, da im se rok ne bi produžio (PODELA 5.3).
+    const uint64_t vreme_prijema = GetTickCount64();
     for (;;) {
         Poruka p;
         const int r = Protokol_Izvuci(&v->rx, &p);
@@ -147,7 +165,7 @@ bool CitajVezu(NitIo* n, VezaIo* v)
             return true;
         }
         p.veza = v->id;
-        p.vreme_prijema_ms = GetTickCount64();
+        p.vreme_prijema_ms = vreme_prijema;
         if (!Prijavi(n, &p)) {
             return false;  // red je zatvoren; veza ostaje niti do zaustavljanja
         }
@@ -180,6 +198,16 @@ unsigned __stdcall NitIo_Petlja(void* arg)
     Mreza* m = n->mreza;
 
     for (;;) {
+        // Zaustavljanje se proverava i pre select(), jer je signal možda potrošen u
+        // Budjenje_Isprazni zajedno sa buđenjem za novu vezu.
+        if (Postavljeno(&m->stop_io)) {
+            break;
+        }
+        // Korak 2 gašenja: zatvoren ulazni red se primećuje i kada nijedan događaj nije odbijen.
+        if (!n->ulaz_zatvoren && Red_JeZatvoren(m->ulaz)) {
+            PrestaniCitanje(n);
+        }
+
         fd_set citanje;
         FD_ZERO(&citanje);
         FD_SET(n->budjenje.soket, &citanje);
@@ -286,7 +314,9 @@ unsigned __stdcall Accept_Petlja(void* arg)
         if (!FD_ISSET(m->slusa, &citanje)) {
             continue;
         }
-        for (;;) {
+        // Zastavica se proverava pre svakog accept(), da neprekidan dolazak veza ne zadrži
+        // Mreza_ZaustaviPrijem.
+        while (!Postavljeno(&m->stop_prijem)) {
             SOCKET s = Soket_Prihvati(m->slusa);
             if (s == INVALID_SOCKET) {
                 if (WSAGetLastError() != WSAEWOULDBLOCK) {
@@ -340,7 +370,10 @@ IdVeze Mreza_NoviId(Mreza* m, SOCKET s)
 {
     IdVeze id;
     id.soket = s;
-    id.broj = static_cast<uint32_t>(InterlockedIncrement(&m->sledeci_broj));
+    // 0 znači „nema veze“ (tipovi.h), pa se preskače i posle prelivanja brojača.
+    do {
+        id.broj = static_cast<uint32_t>(InterlockedIncrement(&m->sledeci_broj));
+    } while (id.broj == 0);
     return id;
 }
 
@@ -414,6 +447,13 @@ void Mreza_ZaustaviIo(Mreza* m)
     }
     LeaveCriticalSection(&m->cs);
 
+    // Ulazni red je po koraku 2 već zatvoren. Ako nije, a postoji T_io, zatvara se ovde: UDP
+    // buđenje prekida select(), ali ne i čekanje u Red_Stavi na punom redu. Bez T_io niti
+    // (npr. posle neuspelog Mreza_Pokreni) red pozivaoca ostaje netaknut.
+    if (m->broj_niti > 0) {
+        Red_Zatvori(m->ulaz);
+    }
+
     // Posle zaustavljeno = true niko ne menja niti[], pa se čeka bez zaključavanja.
     for (uint32_t i = 0; i < m->broj_niti; ++i) {
         NitIo* n = m->niti[i];
@@ -459,7 +499,11 @@ void Mreza_Brojaci(Mreza* m, MrezaBrojaci* b)
     EnterCriticalSection(&m->cs);
     b->niti_io = m->broj_niti;
     for (uint32_t i = 0; i < m->broj_niti; ++i) {
-        b->aktivnih_veza += static_cast<uint32_t>(InterlockedCompareExchange(&m->niti[i]->zauzeto, 0, 0));
+        NitIo* n = m->niti[i];
+        b->aktivnih_veza += static_cast<uint32_t>(InterlockedCompareExchange(&n->zauzeto, 0, 0));
+        if (Postavljeno(&n->ulaz_zatvoren)) {
+            ++b->niti_bez_ulaza;
+        }
     }
     LeaveCriticalSection(&m->cs);
     b->prihvaceno = static_cast<uint64_t>(InterlockedCompareExchange64(&m->prihvaceno, 0, 0));
@@ -468,4 +512,5 @@ void Mreza_Brojaci(Mreza* m, MrezaBrojaci* b)
     b->prekida = static_cast<uint64_t>(InterlockedCompareExchange64(&m->prekida, 0, 0));
     b->gresaka_formata =
         static_cast<uint64_t>(InterlockedCompareExchange64(&m->gresaka_formata, 0, 0));
+    b->nema_memorije = static_cast<uint64_t>(InterlockedCompareExchange64(&m->nema_memorije, 0, 0));
 }

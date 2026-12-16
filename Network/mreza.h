@@ -23,8 +23,9 @@
  *
  * Gašenje (PODELA 5.5):
  * - korak 1: Mreza_ZaustaviPrijem zaustavlja T_accept i zatvara slušajući soket;
- * - korak 2: kada se ulazni red zatvori (Red_ZavrsiUlaz), T_io prestaje da čita. Veze čiji
- *   događaj red nije prihvatio ostaju njene, a aktivne sokete ne zatvara;
+ * - korak 2: kada se ulazni red zatvori (Red_ZavrsiUlaz), T_io to primeti pri sledećem
+ *   buđenju ili odbijenom događaju i prestaje da čita. Sve veze koje drži ostaju njene, a
+ *   aktivne sokete ne zatvara;
  * - korak 4: Mreza_ZaustaviIo (posle izlaska T_send) budi svaku T_io. Ona zatvara preostale
  *   sokete iz svog skupa i izlazi;
  * - korak 5: Mreza_Oslobodi zatvara sokete zaostale u redovima novih veza i oslobađa sve.
@@ -54,9 +55,9 @@ struct NitIo {
     volatile LONG zauzeto;  ///< aktivne veze + predate a još nepreuzete (≤ MAX_VEZA_PO_TIO)
 
     // Sledeća polja menja samo T_io nit.
-    VezaIo   veze[Konst::MAX_VEZA_PO_TIO];
-    uint32_t broj_veza;
-    bool     ulaz_zatvoren;  ///< ulazni red je odbio događaj; nit samo čeka zaustavljanje
+    VezaIo        veze[Konst::MAX_VEZA_PO_TIO];
+    uint32_t      broj_veza;
+    volatile LONG ulaz_zatvoren;  ///< ulazni red je zatvoren; nit samo čeka zaustavljanje
 };
 
 /// Stanje prijema jednog agregatora. Polja su unutrašnja; koristiti funkcije ispod.
@@ -80,6 +81,7 @@ struct Mreza {
     volatile LONG64 primljeno;       ///< celih poruka stavljeno u ulazni red
     volatile LONG64 prekida;         ///< DISCONNECT i PARENT_DOWN stavljeni u ulazni red
     volatile LONG64 gresaka_formata; ///< veze prekinute zbog neispravne poruke
+    volatile LONG64 nema_memorije;   ///< Red_Stavi nije uspeo da proširi red; događaj je ponovljen
 };
 
 /// Presek brojača u jednom trenutku.
@@ -91,6 +93,8 @@ struct MrezaBrojaci {
     uint64_t primljeno;
     uint64_t prekida;
     uint64_t gresaka_formata;
+    uint64_t nema_memorije;
+    uint32_t niti_bez_ulaza;  ///< T_io niti koje su videle zatvoren ulazni red
 };
 
 /// Pokreće prijem. Cele poruke idu u `ulaz` (red mora živeti dok se ne pozove Mreza_Oslobodi).
@@ -105,7 +109,11 @@ IdVeze Mreza_NoviId(Mreza* m, SOCKET s);
 
 /// Predaje podešen soket (Soket_PodesiVezu) jednoj T_io niti i budi je. Vraća false ako su
 /// sve niti pune, ako je prijem zaustavljen ili ako nova nit ne može da se pokrene; soket
-/// tada ostaje pozivaocu, koji ga zatvara.
+/// tada ostaje pozivaocu.
+/// Pozivalac koji još nije objavio ništa za tu vezu (T_accept) zatvara soket sam. Pozivalac
+/// koji je već stavio poruku za nju u izlazni red (T_roditelj i REGISTER) ne zatvara soket
+/// sam, nego stavlja ZATVORI u izlazni red, da bi ga T_send zatvorio posle te poruke i da
+/// Windows ne bi isti handle dodelio novoj vezi pre nego što T_send završi sa starom.
 bool Mreza_PredajVezu(Mreza* m, const IdVeze* id, bool roditelj);
 
 /// Korak 1 gašenja: zaustavlja T_accept, čeka je i zatvara slušajući soket. Bezbedno dvaput.
@@ -114,6 +122,9 @@ void Mreza_ZaustaviPrijem(Mreza* m);
 /// Korak 4 gašenja: odbija nove veze, budi svaku T_io i čeka je. T_io zatvara sokete koji su
 /// ostali u njenom skupu. Soketi već prijavljeni sa DISCONNECT ili PARENT_DOWN pripadaju
 /// T_send-u. Bezbedno dvaput.
+/// Ulazni red treba da je već zatvoren (korak 2, Red_ZavrsiUlaz). Ako nije, a postoji bar
+/// jedna T_io, ova funkcija ga zatvara sa Red_Zatvori, jer T_io koja čeka na punom redu u
+/// Red_Stavi inače ne bi mogla da izađe; tada u redu nema završnog SHUTDOWN-a.
 void Mreza_ZaustaviIo(Mreza* m);
 
 /// Korak 5 gašenja: zaustavlja šta još radi, zatvara sokete zaostale u redovima novih veza i

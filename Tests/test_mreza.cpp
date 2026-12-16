@@ -189,6 +189,47 @@ bool CekajZatvaranje(SOCKET s, uint32_t ms)
     }
 }
 
+/// Da li je događaj prekid veze, posle kog soket pripada „T_send-u“, tj. testu.
+bool JePrekid(const Poruka& p)
+{
+    return p.tip == TipPoruke::DISCONNECT || p.tip == TipPoruke::PARENT_DOWN;
+}
+
+/// Čeka da broj aktivnih veza i prijavljenih prekida dostigne zadate vrednosti, najviše `ms`.
+/// T_io menja brojače posle objave prekida, pa ih test ne čita odmah po preuzimanju događaja.
+bool CekajBrojace(Mreza* m, uint32_t aktivnih, uint64_t prekida, uint32_t ms)
+{
+    const ULONGLONG rok = GetTickCount64() + ms;
+    MrezaBrojaci b;
+    for (;;) {
+        Mreza_Brojaci(m, &b);
+        if (b.aktivnih_veza == aktivnih && b.prekida == prekida) {
+            return true;
+        }
+        if (GetTickCount64() >= rok) {
+            return false;
+        }
+        Sleep(5);
+    }
+}
+
+/// Čeka da `n` T_io niti primeti zatvoren ulazni red, najviše `ms`.
+bool CekajNitiBezUlaza(Mreza* m, uint32_t n, uint32_t ms)
+{
+    const ULONGLONG rok = GetTickCount64() + ms;
+    MrezaBrojaci b;
+    for (;;) {
+        Mreza_Brojaci(m, &b);
+        if (b.niti_bez_ulaza == n) {
+            return true;
+        }
+        if (GetTickCount64() >= rok) {
+            return false;
+        }
+        Sleep(5);
+    }
+}
+
 /// Čeka da brojač primljenih poruka dostigne `n`, najviše `ms`.
 bool CekajPrimljeno(Mreza* m, uint64_t n, uint32_t ms)
 {
@@ -215,6 +256,17 @@ TEST(Mreza_PokretanjeBezRedaNeuspeva)
     PROVERI(!Mreza_Pokreni(&m, nullptr, INVALID_SOCKET));
     Mreza_Oslobodi(&m);
     Mreza_Oslobodi(&m);
+}
+
+TEST(Mreza_BrojVezePreskaceNulu)
+{
+    Mreza m;
+    memset(&m, 0, sizeof(m));
+    m.sledeci_broj = -1;  // sledeće povećanje daje 0, koje znači „nema veze“
+    const IdVeze id = Mreza_NoviId(&m, INVALID_SOCKET);
+    PROVERI_JEDNAKO(1, id.broj);
+    PROVERI(id.soket == INVALID_SOCKET);
+    PROVERI_JEDNAKO(2, Mreza_NoviId(&m, INVALID_SOCKET).broj);
 }
 
 TEST(Mreza_PorukaUDelovimaIDveUJednomSlanju)
@@ -264,10 +316,11 @@ TEST(Mreza_PorukaUDelovimaIDveUJednomSlanju)
     // Klijent zatvara vezu: DISCONNECT sa istim identitetom, soket ostaje otvoren za T_send.
     Soket_Zatvori(&c.s);
     PROVERI(Uzmi(&o.ulaz, &p));
+    const Soket predat(JePrekid(p) ? p.veza.soket : INVALID_SOCKET);  // T_send na ZATVORI
     PROVERI(p.tip == TipPoruke::DISCONNECT);
     PROVERI(IstaVeza(veza, p.veza));
-    Soket_Zatvori(&p.veza.soket);  // T_send na ZATVORI
 
+    PROVERI(CekajBrojace(&o.mreza, 0, 1, 1000));
     MrezaBrojaci b;
     Mreza_Brojaci(&o.mreza, &b);
     PROVERI_JEDNAKO(1, b.niti_io);
@@ -310,9 +363,9 @@ TEST(Mreza_RoditeljskaVezaParentUpPrePrvePoruke)
 
     Soket_Zatvori(&roditelj.s);
     PROVERI(Uzmi(&o.ulaz, &p));
+    const Soket predat(JePrekid(p) ? p.veza.soket : INVALID_SOCKET);
     PROVERI(p.tip == TipPoruke::PARENT_DOWN);
     PROVERI(IstaVeza(id, p.veza));
-    Soket_Zatvori(&p.veza.soket);
 }
 
 TEST(Mreza_NeispravanFormatPrekidaVezu)
@@ -331,14 +384,14 @@ TEST(Mreza_NeispravanFormatPrekidaVezu)
     PROVERI(p.tip == TipPoruke::REGISTER);
     const IdVeze veza = p.veza;
     PROVERI(Uzmi(&o.ulaz, &p));
+    const Soket predat(JePrekid(p) ? p.veza.soket : INVALID_SOCKET);
     PROVERI(p.tip == TipPoruke::DISCONNECT);
     PROVERI(IstaVeza(veza, p.veza));
-    Soket_Zatvori(&p.veza.soket);
 
+    PROVERI(CekajBrojace(&o.mreza, 0, 1, 1000));
     MrezaBrojaci b;
     Mreza_Brojaci(&o.mreza, &b);
     PROVERI_JEDNAKO(1, b.gresaka_formata);
-    PROVERI_JEDNAKO(0, b.aktivnih_veza);
 }
 
 TEST(Mreza_ZatvorenUlazniRedZadrzavaSokete)
@@ -354,8 +407,8 @@ TEST(Mreza_ZatvorenUlazniRedZadrzavaSokete)
 
     // Korak 2 gašenja: SHUTDOWN je poslednji, red je zatvoren za upis.
     PROVERI(Red_ZavrsiUlaz(&o.ulaz));
-    PROVERI(PosaljiPoruku(c.s, Zahtev(1, 100)));  // T_io ne može da je preda
-    Sleep(200);
+    PROVERI(PosaljiPoruku(c.s, Zahtev(1, 100)));  // budi T_io, koja vidi zatvoren red
+    PROVERI(CekajNitiBezUlaza(&o.mreza, 1, 1000));
     PROVERI(JeOtvoren(c.s));  // T_io ne zatvara aktivan soket dok čeka zaustavljanje
 
     PROVERI(Uzmi(&o.ulaz, &p));
@@ -555,9 +608,9 @@ TEST(Mreza_StoVezaPrivremenaObrada)
     PROVERI_JEDNAKO(STO_KLIJENATA, obrada.registracija);
     PROVERI_JEDNAKO(STO_KLIJENATA * ZAHTEVA_PO_KLIJENTU, obrada.zahteva);
     PROVERI_JEDNAKO(STO_KLIJENATA, obrada.prekida);
+    PROVERI(CekajBrojace(&o.mreza, 0, STO_KLIJENATA, 2000));
     Mreza_Brojaci(&o.mreza, &b);
-    PROVERI_JEDNAKO(0, b.aktivnih_veza);
-    PROVERI_JEDNAKO(STO_KLIJENATA, b.prekida);
     PROVERI_JEDNAKO(0, b.gresaka_formata);
     PROVERI_JEDNAKO(0, b.odbijeno);
+    PROVERI_JEDNAKO(0, b.nema_memorije);
 }

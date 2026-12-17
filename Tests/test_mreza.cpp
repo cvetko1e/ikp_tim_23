@@ -1,7 +1,8 @@
 /**
  * @file test_mreza.cpp
  * Testovi prijema (K7): poruka u delovima i više poruka u jednom slanju, vreme prijema,
- * DISCONNECT, PARENT_UP pre prve poruke i PARENT_DOWN, neispravan format, zatvoren ulazni
+ * DISCONNECT, PARENT_UP pre prve poruke i PARENT_DOWN, prekid pre preuzimanja veze i zahtev
+ * za čitanje svih veza (K8, Mreza_ProbudiIo), neispravan format, zatvoren ulazni
  * red, gašenje sa aktivnim vezama i 100 aktivnih veza uz privremenu obradu.
  * Klijente glumi sam test preko Soket_Povezi na 127.0.0.1.
  */
@@ -365,6 +366,67 @@ TEST(Mreza_RoditeljskaVezaParentUpPrePrvePoruke)
     PROVERI(Uzmi(&o.ulaz, &p));
     const Soket predat(JePrekid(p) ? p.veza.soket : INVALID_SOCKET);
     PROVERI(p.tip == TipPoruke::PARENT_DOWN);
+    PROVERI(IstaVeza(id, p.veza));
+}
+
+TEST(Mreza_VezaPrekinutaPrePreuzimanja)
+{
+    // T_send može da prekine vezu ka roditelju (shutdown) dok ona još čeka u redu novih veza,
+    // npr. ako slanje REGISTER-a ne uspe. Lokalni shutdown() ne budi select(), pa T_io mora
+    // da proba recv() odmah pri preuzimanju.
+    Okruzenje o(false);
+    PROVERI(o.ok);
+    Soket slusa(Soket_Slusaj(0, Konst::LISTEN_RED));
+    PROVERI(slusa.s != INVALID_SOCKET);
+    Soket dete(Povezi(Soket_LokalniPort(slusa.s)));
+    PROVERI(dete.s != INVALID_SOCKET);
+    Soket roditelj(Prihvati(slusa.s, 1000));
+    PROVERI(roditelj.s != INVALID_SOCKET);
+
+    PROVERI(shutdown(dete.s, SD_BOTH) == 0);
+    const IdVeze id = Mreza_NoviId(&o.mreza, dete.s);
+    PROVERI(Mreza_PredajVezu(&o.mreza, &id, true));
+    dete.s = INVALID_SOCKET;  // soket sada pripada mreži, pa preko ZATVORI T_send-u
+
+    Poruka p;
+    PROVERI(Uzmi(&o.ulaz, &p));
+    PROVERI(p.tip == TipPoruke::PARENT_UP);
+    const ULONGLONG pocetak = GetTickCount64();
+    PROVERI(Uzmi(&o.ulaz, &p));
+    const Soket predat(JePrekid(p) ? p.veza.soket : INVALID_SOCKET);
+    PROVERI(p.tip == TipPoruke::PARENT_DOWN);
+    PROVERI(IstaVeza(id, p.veza));
+    PROVERI(GetTickCount64() - pocetak < Konst::SELECT_TIMEOUT_MS);  // bez buđenja i isteka
+}
+
+TEST(Mreza_ZahtevZaCitanjeBezUdpBudjenja)
+{
+    // Mreza_ProbudiIo pamti zahtev u zastavici, pa prekid stiže i kada UDP buđenje ne stigne:
+    // ovde se postavlja samo zastavica, a nit je vidi posle isteka select()-a.
+    Okruzenje o(true);
+    PROVERI(o.ok);
+    Soket c(Povezi(o.port));
+    PROVERI(c.s != INVALID_SOCKET);
+    PROVERI(PosaljiPoruku(c.s, Registracija(1000)));
+    Poruka p;
+    PROVERI(Uzmi(&o.ulaz, &p));
+    PROVERI(p.tip == TipPoruke::REGISTER);
+    const IdVeze id = p.veza;
+
+    PROVERI(shutdown(id.soket, SD_BOTH) == 0);  // kao T_send za sporu vezu
+    Sleep(2 * Konst::SELECT_TIMEOUT_MS);
+    PROVERI_JEDNAKO(0, Red_Broj(&o.ulaz));  // bez zahteva T_io ne primećuje prekid
+
+    EnterCriticalSection(&o.mreza.cs);
+    const uint32_t niti = o.mreza.broj_niti;
+    if (niti == 1) {
+        InterlockedExchange(&o.mreza.niti[0]->citaj_sve, 1);
+    }
+    LeaveCriticalSection(&o.mreza.cs);
+    PROVERI_JEDNAKO(1, niti);
+    PROVERI(Uzmi(&o.ulaz, &p));
+    const Soket predat(JePrekid(p) ? p.veza.soket : INVALID_SOCKET);
+    PROVERI(p.tip == TipPoruke::DISCONNECT);
     PROVERI(IstaVeza(id, p.veza));
 }
 

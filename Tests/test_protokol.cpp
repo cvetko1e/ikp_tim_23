@@ -113,7 +113,7 @@ const TipPoruke kMrezniTipovi[] = {
 
 const TipPoruke kInterniTipovi[] = {
     TipPoruke::TICK, TipPoruke::DISCONNECT, TipPoruke::PARENT_DOWN,
-    TipPoruke::PARENT_UP, TipPoruke::SHUTDOWN, TipPoruke::ZATVORI,
+    TipPoruke::PARENT_UP, TipPoruke::SHUTDOWN, TipPoruke::ZATVORI, TipPoruke::PREKINI,
 };
 
 }  // namespace

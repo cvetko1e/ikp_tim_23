@@ -47,6 +47,8 @@
     <ClCompile Include="test_soketi.cpp" />
     <ClCompile Include="test_red_soketa.cpp" />
     <ClCompile Include="test_mreza.cpp" />
+    <ClCompile Include="test_bajt_bafer.cpp" />
+    <ClCompile Include="test_mapa_veza.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Common\Common.vcxproj">

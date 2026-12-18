@@ -83,7 +83,7 @@ Sistem čine tri konzolne aplikacije: **Potrošač** (simulator uređaja), **Agr
 
 **T_tajmer** na svakih 100 ms stavlja poruku TICK u ulazni red. Na TICK, T_obrada odbija zahteve kojima je istekao rok, oslobađa snagu kojoj je istekao karantin i jednom u sekundi pravi STATUS. T_tajmer ne čita stanje, pa mu ne treba lock.
 
-**Izvor** ima jednu vezu (koren). **T_prijem** odobrava snagu korenu iz ukupne snage Izvora i upisuje STATUS poruke u hash mapu čvorova i stablo. Pošto ista nit čeka vezu, prima poruke, prati karantin i po potrebi kasni sa odgovorom (za test rokova), T_prijem čeka na `select()` sa timeout-om, a ne na blokirajućem `accept()`/`recv()` ili `Sleep()`. Odložen odgovor čeka svoj trenutak slanja, a ostale poruke se za to vreme obrađuju. **T_ispis** periodično ispisuje stablo sa uvlačenjem. Hash mapu i stablo dele T_prijem i T_ispis, pa ih štiti CRITICAL_SECTION.
+**Izvor** ima jednu vezu (koren). **T_prijem** odobrava snagu korenu iz ukupne snage Izvora i upisuje STATUS poruke u hash mapu čvorova i stablo. Pošto ista nit čeka vezu, prima poruke, prati karantin i po potrebi kasni sa odgovorom (za test rokova), T_prijem čeka na `select()` sa timeout-om, a ne na blokirajućem `accept()`/`recv()` ili `Sleep()`. Odložen odgovor čeka svoj trenutak slanja, a ostale poruke se za to vreme obrađuju. Uz svaki čvor pamti se vreme poslednjeg STATUS-a. **T_ispis** periodično ispisuje stablo sa uvlačenjem. STATUS stiže jednom u sekundi, pa se čvor od kog ništa nije stiglo duže od 3 s ispisuje sa oznakom „nedostupan“ i poslednjim poznatim vrednostima. Oznaka nestaje sa sledećim STATUS-om, a ako je u njemu drugi `parent_id`, čvor se premešta ispod novog roditelja. Hash mapu i stablo dele T_prijem i T_ispis, pa ih štiti CRITICAL_SECTION.
 
 ## Stanje agregatora i invarijanta
 
@@ -231,15 +231,17 @@ Pravilo je **fail-safe**: čvor ili uređaj koji nema vezu ka svom roditelju nem
 1. sve upite iz HM3 tretira kao odbijene i briše ih, pa je `R = 0`; odgovori na njih više ne mogu da stignu;
 2. odbija sve zahteve iz liste čekanja (razlog BEZ_RODITELJA), pa je `W = 0`;
 3. svakom uređaju i podređenom agregatoru šalje **REVOKE** (podređenom agregatoru i PREKINI, vidi ispod), briše HM2, ukupno odobreno u HM1 i red karantina, pa je `U = 0` i `H = 0`;
-4. šalje ZATVORI za stari soket i signalizira niti T_roditelj da se ponovo poveže.
+4. šalje ZATVORI za stari soket i pamti trenutak prekida. Niti T_roditelj signalizira da se ponovo poveže tek na prvi TICK posle isteka **KARANTIN = 2 s**.
 
 `H = 0` je neophodno: roditelj je takođe video prekid i snagu ovog čvora će posle karantina dati drugima. Kada bi čvor nastavio da koristi svoj H, zbir u delu mreže roditelja mogao bi da pređe B roditelja.
 
-**Ponovno povezivanje:** T_roditelj pokušava `connect()` svake 1 s, sve dok ne uspe ili dok se program ne gasi. Kada uspe, stavlja REGISTER u izlazni red i predaje soket niti T_io (red novih soketa + buđenje). T_io stavlja PARENT_UP u ulazni red pre nego što počne da čita tu vezu, pa T_obrada uvek vidi PARENT_UP pre prve poruke sa nje. Pošto je REGISTER u izlaznom redu pre predaje soketa, roditelj uvek prvo vidi REGISTER.
+**Zašto čvor čeka pre ponovnog povezivanja.** Čvor je postavio `U = 0`, a uređaji dublje u podstablu možda još nisu primili REVOKE. Kada bi se odmah povezao i dobio novu snagu, mogao bi da je dodeli drugima dok je stari korisnici još troše, pa bi zbir u njegovom delu mreže mogao da pređe B. Sopstvena invarijanta to ne bi pokazala, jer je U već 0. Za vreme čekanja je `H = 0`, pa čvor ništa ne odobrava, a nove zahteve odbija (BEZ_RODITELJA). Zato sme odmah da obriše i red karantina: svaki iznos u njemu upisan je pre prekida, pa je do ponovnog povezivanja prošlo bar 2 s. Važi ista pretpostavka kao za karantin (vidi Ograničenje).
+
+**Ponovno povezivanje:** Pri startu odmah, a posle prekida na signal od T_obrada, T_roditelj pokušava `connect()` svake 1 s, sve dok ne uspe ili dok se program ne gasi. Kada uspe, stavlja REGISTER u izlazni red i predaje soket niti T_io (red novih soketa + buđenje). T_io stavlja PARENT_UP u ulazni red pre nego što počne da čita tu vezu, pa T_obrada uvek vidi PARENT_UP pre prve poruke sa nje. Pošto je REGISTER u izlaznom redu pre predaje soketa, roditelj uvek prvo vidi REGISTER.
 
 PARENT_UP znači samo da je veza uspostavljena. T_obrada je smatra **aktivnom tek kada na njoj primi uspešan REGISTER_ACK** i zapamti `parent_id`; do tada ne šalje POWER_REQ, RELEASE ni STATUS. Čvor kreće od `H = 0`, `R = 0`, a uređaji ponovo traže snagu. Dok nema aktivne veze, zahtevi koji ne staju u H odmah se odbijaju (BEZ_RODITELJA).
 
-Između početaka dva pokušaja povezivanja prolazi najmanje 1 s. Zato se čvor posle prekida dugotrajne veze povezuje odmah, a ako ga roditelj odbije zbog duplog ID-ja, pokušava ponovo tek posle 1 s i ne vrti se u krug. Odbijanje može biti i prolazno: dete se vratilo pre nego što je roditelj primetio prekid stare veze.
+Čekanje od 2 s važi posle svakog PARENT_DOWN, pa i kada roditelj odbije vezu zbog duplog ID-ja. Zato se odbijen čvor ne povezuje u krug bez pauze. Odbijanje može biti i prolazno: dete se vratilo pre nego što je roditelj primetio prekid stare veze.
 
 **REVOKE podređenom agregatoru uvek prati prekid veze.** Roditelj mu pošalje REVOKE, pa PREKINI. Na živoj vezi bi se sa REVOKE mogle mimoići poruke koje je dete već poslalo: upit koji bi roditelj kasnije odobrio, a dete ga više nema u HM3, ili `RELEASE(0, x)` za dodelu koju je roditelj već sveo na 0. Zato roditelj:
 
@@ -247,7 +249,7 @@ Između početaka dva pokušaja povezivanja prolazi najmanje 1 s. Zato se čvor 
 - sve dalje poruke sa opozvane veze odbacuje, osim DISCONNECT, na koji šalje ZATVORI (u karantin nema šta da ide, jer je dodela već 0);
 - opozvanu vezu ne računa pri proveri duplog ID-ja, pa dete može odmah ponovo da se prijavi.
 
-Podređeni agregator na REVOKE radi korake 1–3 i vezu više ne smatra aktivnom, a na PARENT_DOWN koji sledi radi korak 4 i ponovo se povezuje. Ako REVOKE ne stigne pre prekida, PARENT_DOWN pokreće sva četiri koraka, pa je ishod isti. Zakasnele poruke stare veze prepoznaju se po identitetu veze i odbacuju. Tako se poništavanje spušta niz celo podstablo.
+Podređeni agregator na REVOKE radi korake 1–3 i vezu više ne smatra aktivnom, a na PARENT_DOWN koji sledi radi korak 4, pa se posle 2 s ponovo povezuje. Ako REVOKE ne stigne pre prekida, PARENT_DOWN pokreće sva četiri koraka, pa je ishod isti. Zakasnele poruke stare veze prepoznaju se po identitetu veze i odbacuju. Tako se poništavanje spušta niz celo podstablo.
 
 **Uređaj koji primi REVOKE** ostaje povezan i smatra da više nema snagu. Ako posle toga ipak pošalje RELEASE, agregator ga ignoriše jer `req_id` više nije u HM2.
 
@@ -264,12 +266,13 @@ Isto pravilo važi za prekid veze sa uređajem i za Izvor kada pukne veza sa kor
 
 ## Strukture podataka
 
-Sve strukture se implementiraju samostalno, bez STL-a, u zajedničkoj biblioteci. Svaka ima svoje testove.
+Sve strukture se implementiraju samostalno, bez STL-a. Svaka ima svoje testove. Zajednički kod je u dve statičke biblioteke: **Common** (strukture podataka, zajednički tipovi i konstante) i **Network** (rad sa soketima, protokol, mrežne niti i red novih soketa).
 
 | Struktura | Gde se koristi | Zašto |
 | --- | --- | --- |
 | Kružni bafer bajtova (fiksni) | jedan po vezi, u T_io | od TCP toka pravi cele poruke |
 | Proširivi kružni bafer kao blokirajući red | ulazni red, izlazni red | producer/consumer između niti |
+| Red novih soketa (FIFO) | jedan po T_io niti | T_accept i T_roditelj preko njega predaju nove veze; štiti ga CRITICAL_SECTION |
 | Proširivi bajt bafer | jedan po vezi, u T_send | bajtovi koje soket još nije primio |
 | HashMap `socket → klijent` (HM1) | T_obrada | nalaženje klijenta i ukupno odobreno za čišćenje pri prekidu veze |
 | HashMap `(klijent, req_id) → odobreno` (HM2) | T_obrada | RELEASE u O(1) i provera iznosa |
@@ -314,14 +317,19 @@ Ako izlazni bafer jedne veze pređe 64 KB ili se ne isprazni 5 s, klijent je pre
 5. Glavna nit probudi svaku T_io preko njenog soketa za buđenje. T_io vidi stop event, zatvara sokete i izlazi.
 6. Glavna nit čeka sve niti (`WaitForMultipleObjects`), zatvara handle-ove, oslobađa sve strukture i poziva `WSACleanup()`.
 
+Koraci 1–6 opisuju Agregator. Ostala dva programa gase se na isti način, na `q` ili Ctrl+C preko stop event-a:
+
+- **Izvor:** T_prijem proverava stop event posle svakog povratka iz `select()` (timeout najviše 100 ms), zatvara listen soket i vezu sa korenom i izlazi. Koren to vidi kao prekid veze ka roditelju. T_ispis između dva ispisa čeka na stop event sa timeout-om, a ne u `Sleep()`, pa izlazi odmah. Glavna nit čeka obe niti, zatvara handle-ove, oslobađa hash mapu, stablo i `CRITICAL_SECTION` i poziva `WSACleanup()`.
+- **Potrošač:** niti T_uredjaj ne šalju nove zahteve, prekidaju čekanje odgovora (`select()` sa timeout-om najviše 100 ms), zatvaraju svoje sokete i izlaze. Glavna nit ih čeka u grupama do 64, jer `WaitForMultipleObjects` ne prima više handle-ova odjednom, a uređaja je 100. Zatim spaja statistiku, oslobađa memoriju i poziva `WSACleanup()`. Kada se test završi sam, uređaji pre izlaska šalju RELEASE za snagu koju drže.
+
 Curenje memorije i handle-ova proverava se alatom UMDH (snimak pre i posle stress testa) i brojačima Handle Count i Thread Count u perfmon-u.
 
 ## Testiranje
 
 - **Mali broj zahteva:** odobrenje iz lokalnog H, zahtev koji ide do roditelja, odbijanje kada je `U + r > B`, RELEASE, vraćanje viška, timeout kad roditelj ne odgovara, prekid veze uređaja bez RELEASE.
-- **Prekidi i rokovi:** gašenje regiona usred rada (uređaji ispod dobijaju REVOKE, koren oslobađa snagu tek posle karantina, B se nijednom ne pređe, region se ponovo poveže); rok po dubini (stablo sa 4 nivoa i Izvor koji namerno kasni sa odgovorom: odbijanje stiže na svaki nivo pre nego što taj nivo odustane); spor klijent (simulator koji prestane da čita: ostali dobijaju odgovore normalno, a spor klijent se posle 5 s odvaja).
+- **Prekidi i rokovi:** gašenje regiona usred rada (uređaji ispod dobijaju REVOKE, koren oslobađa snagu tek posle karantina, B se nijednom ne pređe, region se ponovo poveže); prekid veze region – koren dok podregion drži ceo budžet regiona (zbir se računa iz evidencije uređaja, jer se U regiona vraća na 0, i ne sme preći B regiona); rok po dubini (stablo sa 4 nivoa i Izvor koji namerno kasni sa odgovorom: odbijanje stiže na svaki nivo pre nego što taj nivo odustane); spor klijent (simulator koji prestane da čita: ostali dobijaju odgovore normalno, a spor klijent se posle 5 s odvaja).
 - **Stress test 1:** ~10.000 zahteva iz 100 uređaja istovremeno (sve niti uređaja kreću na isti event). Prolazi ako invarijanta nijednom nije narušena (provera posle svake operacije u T_obrada), ako je broj odobrenih plus odbijenih jednak broju poslatih zahteva i ako je na kraju U = 0 na svim čvorovima.
-- **Stress test 2:** vreme odobravanja kada zahtev mora do korena. Agregatori se pokreću bez početne rezerve, pa svaki zahtev ide naviše. Kašnjenje se meri sa `QueryPerformanceCounter` i grupiše po dubini (p50, p95, p99, max).
+- **Stress test 2:** vreme odobravanja kada zahtev mora do korena. Agregatori se pokreću bez početne rezerve i sa pragom viška 0 (`--prag-viska 0`). Sa podrazumevanih 30% bi snaga posle RELEASE ostajala u H, pa bi sledeći zahtev bio odobren lokalno. I sa pragom 0 zahtev može biti pokriven snagom koja se upravo oslobodila ili ranijim upitom, pa se u rezultat „do korena“ računaju samo zahtevi za koje logovi čvorova pokazuju da su stigli do korena. Kašnjenje se meri sa `QueryPerformanceCounter` i grupiše po dubini (p50, p95, p99, max).
 - **Tokom testova se prate:** CPU, memorija, mrežno opterećenje (`TCPv4\Segments/sec`, jer se saobraćaj preko 127.0.0.1 ne vidi na mrežnoj kartici), broj niti i broj context switch-eva u sekundi.
 
 ## Izmene u odnosu na prethodnu verziju
@@ -358,6 +366,11 @@ Curenje memorije i handle-ova proverava se alatom UMDH (snimak pre i posle stres
 | 2 | karantin | snaga se oslobađa automatski posle 2 s; pretpostavka i ograničenje su navedeni | Prekid veze |
 | 3 | početak rada sa roditeljem | veza je aktivna tek posle uspešnog REGISTER_ACK | Prekid veze |
 | 4 | ko šalje PARENT_UP | T_io, pre čitanja nove veze | Prekid veze |
-| 5 | dupli ID | roditelj prekida novu vezu sa PREKINI; između početaka dva pokušaja deteta prolazi najmanje 1 s | Format poruka, Prekid veze |
+| 5 | dupli ID | roditelj prekida novu vezu sa PREKINI; dete pokušava ponovo posle 2 s | Format poruka, Prekid veze |
 | 6 | rok upita naviše | upit se šalje samo ako je preostalo bar 2 · MARGINA; rok se proverava i pre svakog odobrenja | Rokovi po dubini stabla, Obrada zahteva |
 | 7 | Izvor | T_prijem čeka na `select()` sa timeout-om | Kratak opis |
+| 8 | budžet posle gubitka roditelja | čvor se ponovo povezuje tek posle KARANTIN (2 s), da stari korisnici u podstablu prestanu da troše pre novih odobrenja | Prekid veze |
+| 9 | stress test 2 | prag viška 0, a računaju se samo zahtevi koji su stigli do korena | Testiranje |
+| 10 | čvor bez STATUS-a | posle 3 s ispisuje se kao „nedostupan“ | Kratak opis |
+| 11 | gašenje Izvora i Potrošača | opisano uz gašenje Agregatora | Uredno gašenje |
+| 12 | strukture i biblioteke | dodat red novih soketa i podela na Common i Network | Strukture podataka |

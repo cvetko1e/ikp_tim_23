@@ -71,6 +71,8 @@ flowchart LR
     TIS --> KON
 ```
 
+**Napomena uz dijagram.** Dijagram prikazuje glavne tokove, a detalji su u tekstu. Strelica `PARENT_UP` polazi od T_roditelj jer on uspostavlja vezu, a samu poruku u ulazni red upisuje T_io kada od njega preuzme soket (vidi Prekid veze). Interna poruka `PREKINI`, koju T_obrada preko izlaznog reda šalje niti T_send, nije navedena na strelici (vidi Format poruka). Nisu nacrtani ni red novih soketa, preko kog T_accept i T_roditelj predaju veze niti T_io, ni glavna nit, koja pri gašenju stavlja SHUTDOWN u ulazni red.
+
 ## Kratak opis
 
 Sistem čine tri konzolne aplikacije: **Potrošač** (simulator uređaja), **Agregator** (isti .exe za koren, region i podregion, uloga se zadaje argumentima) i **Izvor** (Data destination, priključen na koren). Podređeni agregator se na roditelja kači isto kao uređaj i koristi isti protokol, pa je za roditelja on samo još jedan potrošač.

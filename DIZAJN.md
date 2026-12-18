@@ -214,7 +214,7 @@ tip=3 | dužina | req_id = 7  | snaga = 50000 W | rok_ms = 5000
 Rok se **nosi u poruci** (`rok_ms` u POWER_REQ) i smanjuje se na svakom nivou, pa viši nivo uvek odustaje pre nižeg.
 
 - Uređaj šalje `rok_ms = 5000`, a sam čeka 5000 ms + MARGINA. Ako odgovor ne stigne ni tada, to se u testu broji kao izgubljen odgovor (mora ih biti 0).
-- Čvor koji primi zahtev sa `rok_ms` mora da odgovori (odobreno ili odbijeno) najkasnije za `rok_ms`. Pamti apsolutni rok `GetTickCount64() + rok_ms`, jer se kroz mrežu šalje samo relativno vreme.
+- Čvor koji primi zahtev sa `rok_ms` mora da odgovori (odobreno ili odbijeno) najkasnije za `rok_ms`. Pamti apsolutni rok `vreme_prijema_ms + rok_ms`, jer se kroz mrežu šalje samo relativno vreme. `vreme_prijema_ms` je `GetTickCount64()` u trenutku kada je T_io primila celu poruku, a ne kada ju je T_obrada uzela iz ulaznog reda. Tako je i čekanje u redu uračunato u rok.
 - Pre slanja upita naviše računa se preostalo vreme zahteva zbog kog se šalje (apsolutni rok minus trenutno vreme). Ako je `preostalo < 2 · MARGINA` (600 ms), upit se ne šalje i zahtev se odmah odbija (razlog ROK), jer odgovor ne bi stigao na vreme. Inače upit nosi `preostalo − MARGINA`. Provera ide pre oduzimanja, jer su vrednosti neoznačene.
 - MARGINA = 300 ms pokriva TICK (rokovi se proveravaju svakih 100 ms) i prenos i obradu jednog nivoa. Sa početnih 5000 ms stablo može imati oko 15 nivoa.
 
@@ -329,7 +329,11 @@ Curenje memorije i handle-ova proverava se alatom UMDH (snimak pre i posle stres
 - **Mali broj zahteva:** odobrenje iz lokalnog H, zahtev koji ide do roditelja, odbijanje kada je `U + r > B`, RELEASE, vraćanje viška, timeout kad roditelj ne odgovara, prekid veze uređaja bez RELEASE.
 - **Prekidi i rokovi:** gašenje regiona usred rada (uređaji ispod dobijaju REVOKE, koren oslobađa snagu tek posle karantina, B se nijednom ne pređe, region se ponovo poveže); prekid veze region – koren dok podregion drži ceo budžet regiona (zbir se računa iz evidencije uređaja, jer se U regiona vraća na 0, i ne sme preći B regiona); rok po dubini (stablo sa 4 nivoa i Izvor koji namerno kasni sa odgovorom: odbijanje stiže na svaki nivo pre nego što taj nivo odustane); spor klijent (simulator koji prestane da čita: ostali dobijaju odgovore normalno, a spor klijent se posle 5 s odvaja).
 - **Stress test 1:** ~10.000 zahteva iz 100 uređaja istovremeno (sve niti uređaja kreću na isti event). Prolazi ako invarijanta nijednom nije narušena (provera posle svake operacije u T_obrada), ako je broj odobrenih plus odbijenih jednak broju poslatih zahteva i ako je na kraju U = 0 na svim čvorovima.
-- **Stress test 2:** vreme odobravanja kada zahtev mora do korena. Agregatori se pokreću bez početne rezerve i sa pragom viška 0 (`--prag-viska 0`). Sa podrazumevanih 30% bi snaga posle RELEASE ostajala u H, pa bi sledeći zahtev bio odobren lokalno. I sa pragom 0 zahtev može biti pokriven snagom koja se upravo oslobodila ili ranijim upitom, pa se u rezultat „do korena“ računaju samo zahtevi za koje logovi čvorova pokazuju da su stigli do korena. Kašnjenje se meri sa `QueryPerformanceCounter` i grupiše po dubini (p50, p95, p99, max).
+- **Stress test 2:** vreme odobravanja kada zahtev mora do korena. Odvojeno se mere dva slučaja:
+  - **odobrava koren:** koren pre merenja ima rezervu dovoljnu za sve istovremene zahteve i prag viška 100% (`--prag-viska 100`), pa je ne vraća Izvoru. Rezerva se pravi tako što uređaji pre merenja zatraže i otpuste snagu. Niži nivoi nemaju rezervu i prag im je 0;
+  - **odobrava Izvor:** ni koren nema rezervu, a prag je 0 na svim nivoima, pa zahtev prolazi kroz koren do Izvora.
+
+  Prag 0 je potreban jer bi sa podrazumevanih 30% snaga posle RELEASE ostajala u H nižih nivoa, pa bi sledeći zahtev bio odobren lokalno. I sa pragom 0 zahtev može biti pokriven snagom koja se upravo oslobodila ili ranijim upitom. Zato se svaki odobren zahtev svrstava prema logovima čvorova: odobren lokalno, na korenu ili preko Izvora. Kašnjenje se meri sa `QueryPerformanceCounter` i grupiše po tom slučaju i po dubini (p50, p95, p99, max).
 - **Tokom testova se prate:** CPU, memorija, mrežno opterećenje (`TCPv4\Segments/sec`, jer se saobraćaj preko 127.0.0.1 ne vidi na mrežnoj kartici), broj niti i broj context switch-eva u sekundi.
 
 ## Izmene u odnosu na prethodnu verziju
@@ -367,10 +371,10 @@ Curenje memorije i handle-ova proverava se alatom UMDH (snimak pre i posle stres
 | 3 | početak rada sa roditeljem | veza je aktivna tek posle uspešnog REGISTER_ACK | Prekid veze |
 | 4 | ko šalje PARENT_UP | T_io, pre čitanja nove veze | Prekid veze |
 | 5 | dupli ID | roditelj prekida novu vezu sa PREKINI; dete pokušava ponovo posle 2 s | Format poruka, Prekid veze |
-| 6 | rok upita naviše | upit se šalje samo ako je preostalo bar 2 · MARGINA; rok se proverava i pre svakog odobrenja | Rokovi po dubini stabla, Obrada zahteva |
+| 6 | rok upita naviše | upit se šalje samo ako je preostalo bar 2 · MARGINA; rok se računa od prijema cele poruke i proverava i pre svakog odobrenja | Rokovi po dubini stabla, Obrada zahteva |
 | 7 | Izvor | T_prijem čeka na `select()` sa timeout-om | Kratak opis |
 | 8 | budžet posle gubitka roditelja | čvor se ponovo povezuje tek posle KARANTIN (2 s), da stari korisnici u podstablu prestanu da troše pre novih odobrenja | Prekid veze |
-| 9 | stress test 2 | prag viška 0, a računaju se samo zahtevi koji su stigli do korena | Testiranje |
+| 9 | stress test 2 | odvojeno se mere odobrenje na korenu i odobrenje preko Izvora; niži nivoi imaju prag viška 0 | Testiranje |
 | 10 | čvor bez STATUS-a | posle 3 s ispisuje se kao „nedostupan“ | Kratak opis |
 | 11 | gašenje Izvora i Potrošača | opisano uz gašenje Agregatora | Uredno gašenje |
 | 12 | strukture i biblioteke | dodat red novih soketa i podela na Common i Network | Strukture podataka |

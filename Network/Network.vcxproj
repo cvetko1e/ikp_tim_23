@@ -40,6 +40,7 @@
     <ClInclude Include="protokol.h" />
     <ClInclude Include="red_soketa.h" />
     <ClInclude Include="slanje.h" />
+    <ClInclude Include="roditelj.h" />
     <ClInclude Include="soketi.h" />
   </ItemGroup>
   <ItemGroup>
@@ -48,6 +49,7 @@
     <ClCompile Include="protokol.cpp" />
     <ClCompile Include="red_soketa.cpp" />
     <ClCompile Include="slanje.cpp" />
+    <ClCompile Include="roditelj.cpp" />
     <ClCompile Include="soketi.cpp" />
   </ItemGroup>
   <ItemGroup>

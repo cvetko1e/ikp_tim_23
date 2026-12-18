@@ -40,6 +40,7 @@
   <ItemGroup>
     <ClCompile Include="main.cpp" />
     <ClCompile Include="test_okvir.cpp" />
+    <ClCompile Include="test_hashmap.cpp" />
     <ClCompile Include="test_konfig.cpp" />
     <ClCompile Include="test_protokol.cpp" />
     <ClCompile Include="test_kruzni_bafer.cpp" />

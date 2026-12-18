@@ -48,7 +48,7 @@ TEST(Tajmer_NeispravniArgumenti)
 /// Proverava učestalost, sadržaj i vreme TICK poruka i prestanak upisa posle gašenja.
 TEST(Tajmer_PeriodicniTick)
 {
-    Okruzenje o;
+    Okruzenje o(4096);  // ni duže zastajanje testne niti ne puni red, pa Zaustavi ne može da zapne
     PROVERI(o.ok);
     const uint64_t pocetak = GetTickCount64();
     PROVERI(Tajmer_Pokreni(&o.tajmer, &o.ulaz, 20));
@@ -110,7 +110,7 @@ TEST(Tajmer_PunRedPreskaceBezNaleta)
     const Poruka prepreka = Poruka_Napravi(TipPoruke::STATUS);
     PROVERI(Red_Stavi(&o.ulaz, &prepreka));
     PROVERI(Tajmer_Pokreni(&o.tajmer, &o.ulaz, 40));
-    Sleep(240);
+    Sleep(400);  // dovoljno da nit i na opterećenoj mašini zapne na punom redu i propusti termine
     PROVERI_JEDNAKO(0, Tajmer_Poslato(&o.tajmer));
 
     Poruka p;

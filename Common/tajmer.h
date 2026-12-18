@@ -8,7 +8,9 @@
  * Raspored ne kasni: k-ti TICK ide u trenutku pocetak + k · perioda_ms. Ako nit zakasni više od
  * jedne periode (npr. Red_Stavi je čekao na pun red), propušteni TICK-ovi se ne nadoknađuju
  * naletom, nego se sledeći zakazuje za prvi budući trenutak iz istog rasporeda.
- * Polje vreme_prijema_ms u TICK-u je GetTickCount64() u trenutku upisa.
+ * Polje vreme_prijema_ms u TICK-u je GetTickCount64() kada je TICK napravljen, pre eventualnog
+ * čekanja na pun red, pa je samo informativno. Rokove T_obrada proverava po sopstvenom
+ * GetTickCount64() u trenutku obrade, jer i čekanje u redu traje.
  *
  * Gašenje (PODELA 5.5, korak 1): Tajmer_Zaustavi postavlja stop event i čeka nit. Nit koja čeka
  * u Red_Stavi na punom redu izlazi tek kada T_obrada uzme poruku ili se red zatvori; T_obrada u

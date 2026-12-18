@@ -298,7 +298,8 @@ TEST(Roditelj_NeuspelaPredajaIGasenjeUPauzi)
     const uint64_t kraj = GetTickCount64();
     Roditelj_Zaustavi(&o.r);
     PROVERI(GetTickCount64() - kraj < 200);
-    PROVERI_JEDNAKO(2, o.r.pokusaja);
+    // Treći pokušaj je moguć ako testna nit nije stigla do Zaustavi pre isteka pauze.
+    PROVERI(Procitaj(&o.r.pokusaja) >= 2 && Procitaj(&o.r.pokusaja) <= 3);
     PROVERI_JEDNAKO(0, o.r.povezivanja);
 }
 

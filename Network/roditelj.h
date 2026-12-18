@@ -19,8 +19,10 @@
  *
  * Ako izlazni red odbije REGISTER, ništa za tu vezu nije objavljeno, pa nit sama zatvara soket.
  * Ako je red zatvoren (gašenje ili T_obrada više ne radi), nit izlazi; inače (nema memorije)
- * čeka pauza_ms i pokušava ponovo. Ako izlazni red odbije i ZATVORI posle neuspele predaje, red
- * je zatvoren: nit tada sama zatvara soket i izlazi.
+ * čeka pauza_ms i pokušava ponovo. ZATVORI posle neuspele predaje se ponavlja dok red ne primi
+ * poruku (nedostatak memorije) ili dok se red ne zatvori. Zatvoren red znači da T_obrada više
+ * ne radi (u redovnom gašenju T_roditelj staje pre toga, u koraku 1): nit tada sama zatvara
+ * soket i izlazi.
  *
  * Gašenje (PODELA 5.5, korak 1): Roditelj_Zaustavi postavlja stop event i čeka nit. Čekanje
  * pauze i čekanje na Roditelj_PonovoPovezi prekidaju se odmah; connect u toku traje najviše
@@ -46,7 +48,8 @@ struct Roditelj {
     HANDLE              stop;     ///< event sa ručnim resetovanjem
     HANDLE              ponovo;   ///< event sa ručnim resetovanjem; postavlja Roditelj_PonovoPovezi
     bool                pokrenut;
-    volatile LONG       trenutna;  ///< IdVeze.broj veze koja čeka Roditelj_PonovoPovezi; 0 = nema
+    SRWLOCK             zakljucavanje;  ///< trenutna, ponovo (ResetEvent, SetEvent, CloseHandle)
+    IdVeze              trenutna;  ///< veza koja čeka Roditelj_PonovoPovezi; broj 0 = nema
 
     // Brojači (Interlocked).
     volatile LONG64 pokusaja;          ///< pozivi Soket_Povezi
@@ -64,9 +67,10 @@ RoditeljPodesavanja Roditelj_Podrazumevano();
 bool Roditelj_Pokreni(Roditelj* r, Mreza* mreza, Red* izlaz, const RoditeljPodesavanja* pod);
 
 /// Poziva T_obrada posle obrade PARENT_DOWN (i ZATVORI za tu vezu): nit odmah pokušava novu
-/// vezu. `stara` je IdVeze iz PARENT_DOWN. Poziv za vezu koja nije trenutna (npr. zakasneli
-/// PARENT_DOWN starije veze ili veza čija predaja nije uspela) nema efekta, pa ne može da
-/// otvori drugu vezu ka roditelju dok prva radi. Bezbedno iz bilo koje niti.
+/// vezu. `stara` je IdVeze iz PARENT_DOWN. Poziv za vezu koja nije trenutna (poređenje soketa i
+/// broja; npr. zakasneli PARENT_DOWN starije veze ili veza čija predaja nije uspela) nema
+/// efekta, pa ne može da otvori drugu vezu ka roditelju dok prva radi. Bezbedno iz bilo koje
+/// niti, i nad nuliranom strukturom pre Roditelj_Pokreni.
 void Roditelj_PonovoPovezi(Roditelj* r, const IdVeze* stara);
 
 /// Korak 1 gašenja: zaustavlja nit, čeka je i zatvara handle-ove. Bezbedno dvaput i posle

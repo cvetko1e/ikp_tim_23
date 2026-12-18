@@ -12,9 +12,31 @@
 
 namespace {
 
-// Između provere broja i SetEvent ne sme da se desi ResetEvent za sledeću vezu
-// niti CloseHandle pri gašenju. Zaključavanje se ne drži tokom čekanja ili rada sa mrežom.
-SRWLOCK cs_ponovo = SRWLOCK_INIT;
+/// Postavlja trenutnu vezu pod zaključavanjem. Između provere u Roditelj_PonovoPovezi i SetEvent
+/// ne sme da se desi ResetEvent za sledeću vezu niti CloseHandle pri gašenju. Zaključavanje se
+/// ne drži tokom čekanja ili rada sa mrežom.
+void PostaviTrenutnu(Roditelj* r, const IdVeze& id, bool resetuj)
+{
+    AcquireSRWLockExclusive(&r->zakljucavanje);
+    r->trenutna = id;
+    if (resetuj) {
+        ResetEvent(r->ponovo);
+    }
+    ReleaseSRWLockExclusive(&r->zakljucavanje);
+}
+
+/// Stavlja poruku u izlazni red i ponavlja upis dok red nema memorije. Vraća false samo kada
+/// je red zatvoren.
+bool StaviUporno(Red* izlaz, const Poruka* p)
+{
+    while (!Red_Stavi(izlaz, p)) {
+        if (Red_JeZatvoren(izlaz)) {
+            return false;
+        }
+        Sleep(10);
+    }
+    return true;
+}
 
 /// Pravi prvu poruku koju T_send šalje roditelju.
 Poruka Registracija(const RoditeljPodesavanja& pod, const IdVeze& id)
@@ -34,20 +56,18 @@ unsigned __stdcall Roditelj_Petlja(void* arg)
     const RoditeljPodesavanja& pod = r->pod;
     const HANDLE dogadjaji[] = {r->stop, r->ponovo};
     while (WaitForSingleObject(r->stop, 0) == WAIT_TIMEOUT) {
-        AcquireSRWLockExclusive(&cs_ponovo);
-        InterlockedExchange(&r->trenutna, 0);
-        ResetEvent(r->ponovo);
-        ReleaseSRWLockExclusive(&cs_ponovo);
+        const IdVeze nema = {INVALID_SOCKET, 0};
+        PostaviTrenutnu(r, nema, true);
 
         InterlockedIncrement64(&r->pokusaja);
         SOCKET s = Soket_Povezi(&pod.adresa, pod.connect_ms);
         if (s != INVALID_SOCKET) {
             const IdVeze id = Mreza_NoviId(r->mreza, s);
             // T_io može da prijavi prekid i pre povratka iz Mreza_PredajVezu.
-            InterlockedExchange(&r->trenutna, static_cast<LONG>(id.broj));
+            PostaviTrenutnu(r, id, false);
             const Poruka reg = Registracija(pod, id);
             if (!Red_Stavi(r->izlaz, &reg)) {
-                InterlockedExchange(&r->trenutna, 0);
+                PostaviTrenutnu(r, nema, false);
                 Soket_Zatvori(&s);
                 if (Red_JeZatvoren(r->izlaz)) {
                     break;
@@ -61,7 +81,7 @@ unsigned __stdcall Roditelj_Petlja(void* arg)
                 }
                 continue;
             } else {
-                InterlockedExchange(&r->trenutna, 0);
+                PostaviTrenutnu(r, nema, false);
                 InterlockedIncrement64(&r->neuspelih_predaja);
                 printf("[roditelj] neuspela predaja veze %u za %s:%u\n",
                        static_cast<unsigned>(id.broj), pod.adresa.ip,
@@ -69,8 +89,8 @@ unsigned __stdcall Roditelj_Petlja(void* arg)
                 // REGISTER je već objavljen, pa soket zatvara T_send tek posle njega.
                 Poruka zatvori = Poruka_Napravi(TipPoruke::ZATVORI);
                 zatvori.veza = id;
-                if (!Red_Stavi(r->izlaz, &zatvori)) {
-                    Soket_Zatvori(&s);
+                if (!StaviUporno(r->izlaz, &zatvori)) {
+                    Soket_Zatvori(&s);  // T_obrada ne radi; vidi roditelj.h
                     break;
                 }
             }
@@ -79,7 +99,8 @@ unsigned __stdcall Roditelj_Petlja(void* arg)
             break;
         }
     }
-    InterlockedExchange(&r->trenutna, 0);
+    const IdVeze nema = {INVALID_SOCKET, 0};
+    PostaviTrenutnu(r, nema, false);
     return 0;
 }
 
@@ -103,6 +124,8 @@ bool Roditelj_Pokreni(Roditelj* r, Mreza* mreza, Red* izlaz, const RoditeljPodes
         pod->connect_ms == 0 || pod->id == 0 || pod->budzet == 0) {
         return false;
     }
+    InitializeSRWLock(&r->zakljucavanje);
+    r->trenutna = {INVALID_SOCKET, 0};
     r->pod = *pod;
     r->mreza = mreza;
     r->izlaz = izlaz;
@@ -134,12 +157,12 @@ void Roditelj_PonovoPovezi(Roditelj* r, const IdVeze* stara)
     if (r == nullptr || stara == nullptr || stara->broj == 0) {
         return;
     }
-    AcquireSRWLockExclusive(&cs_ponovo);
-    if (r->ponovo != nullptr &&
-        InterlockedCompareExchange(&r->trenutna, 0, 0) == static_cast<LONG>(stara->broj)) {
+    AcquireSRWLockExclusive(&r->zakljucavanje);
+    if (r->ponovo != nullptr && r->trenutna.broj == stara->broj &&
+        r->trenutna.soket == stara->soket) {
         SetEvent(r->ponovo);
     }
-    ReleaseSRWLockExclusive(&cs_ponovo);
+    ReleaseSRWLockExclusive(&r->zakljucavanje);
 }
 
 void Roditelj_Zaustavi(Roditelj* r)
@@ -153,9 +176,9 @@ void Roditelj_Zaustavi(Roditelj* r)
     CloseHandle(r->stop);
     r->nit = nullptr;
     r->stop = nullptr;
-    AcquireSRWLockExclusive(&cs_ponovo);
+    AcquireSRWLockExclusive(&r->zakljucavanje);
     CloseHandle(r->ponovo);
     r->ponovo = nullptr;
-    ReleaseSRWLockExclusive(&cs_ponovo);
+    ReleaseSRWLockExclusive(&r->zakljucavanje);
     r->pokrenut = false;
 }

@@ -41,12 +41,13 @@ flowchart LR
     TA -- "novi soket + buđenje" --> TIO
     TRD -- "soket ka roditelju + buđenje" --> TIO
     TRD -- "REGISTER" --> IR
+    TRD -- "PARENT_UP" --> UR
     TU -- "REGISTER / POWER_REQ / RELEASE" --> TIO
     PODAGG -- "REGISTER / POWER_REQ / RELEASE / STATUS" --> TIO
     ROD -- "REGISTER_ACK / POWER_RESP / REVOKE" --> TIO
     TIO --> RX
     RX -- "cela poruka" --> UR
-    TIO -- "PARENT_UP / DISCONNECT / PARENT_DOWN" --> UR
+    TIO -- "DISCONNECT / PARENT_DOWN" --> UR
     TT -- "TICK" --> UR
     UR --> TOB
     TOB <--> ST
@@ -56,7 +57,7 @@ flowchart LR
     TOB <--> WQ
     TOB <--> KQ
     TOB -- "ponovo poveži" --> TRD
-    TOB -- "odgovori, upiti naviše, STATUS, REVOKE, PREKINI, ZATVORI" --> IR
+    TOB -- "odgovori, upiti naviše, STATUS, REVOKE, ZATVORI" --> IR
     IR --> TSND
     TSND <--> TXB
     TSND -- "REGISTER_ACK / POWER_RESP / REVOKE" --> TU

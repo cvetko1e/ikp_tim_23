@@ -36,6 +36,7 @@
   </ImportGroup>
   <ItemGroup>
     <ClInclude Include="platforma.h" />
+    <ClInclude Include="izvor_stanje.h" />
     <ClInclude Include="karantin.h" />
     <ClInclude Include="lista.h" />
     <ClInclude Include="tipovi.h" />
@@ -50,6 +51,7 @@
     <ClCompile Include="tipovi.cpp" />
     <ClCompile Include="hashmap.cpp" />
     <ClCompile Include="konfig.cpp" />
+    <ClCompile Include="izvor_stanje.cpp" />
     <ClCompile Include="karantin.cpp" />
     <ClCompile Include="lista.cpp" />
     <ClCompile Include="kruzni_bafer.cpp" />

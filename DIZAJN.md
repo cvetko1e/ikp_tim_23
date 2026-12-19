@@ -262,6 +262,8 @@ Karantin postoji zato što poništavanje niz podstablo traje (otkrivanje prekida
 
 **Ograničenje.** Roditelj nema potvrdu da je celo podstablo prestalo da koristi snagu, jer takva poruka ne postoji u protokolu. Pravilo zato važi uz pretpostavku da se opoziv spusti do uređaja za manje od 2 s. Ako neki čvor ili uređaj kasni duže (npr. zamrznut proces), moguće je kratko preklapanje odobrenja. To se meri u testu i navodi u dokumentaciji. Ograničeno trajanje odobrenja, koje bi uklonilo ovu pretpostavku, je potencijalno unapređenje.
 
+Garancija važi i samo za uređaje koji čitaju svoje poruke. Uređaj koji prestane da čita ne vidi ni REVOKE. REVOKE je kratak, pa staje u TCP bafere, a T_send ga odvaja kao sporog klijenta tek kada se njegov izlazni bafer ne isprazni 5 s. Zato duži karantin ne bi uklonio ovaj slučaj, a usporio bi oporavak posle svakog prekida. Karantin ostaje 2 s. Uređaj koji ne čita poruke ne bi poslušao ni opoziv, pa nijedno pravilo protokola ne može da ga zaustavi.
+
 Isto pravilo važi za prekid veze sa uređajem i za Izvor kada pukne veza sa korenom. T_prijem u Izvoru posle prekida ponovo čeka `accept()`.
 
 ## Strukture podataka
@@ -328,7 +330,7 @@ Curenje memorije i handle-ova proverava se alatom UMDH (snimak pre i posle stres
 
 - **Mali broj zahteva:** odobrenje iz lokalnog H, zahtev koji ide do roditelja, odbijanje kada je `U + r > B`, RELEASE, vraćanje viška, timeout kad roditelj ne odgovara, prekid veze uređaja bez RELEASE.
 - **Prekidi i rokovi:** gašenje regiona usred rada (uređaji ispod dobijaju REVOKE, koren oslobađa snagu tek posle karantina, B se nijednom ne pređe, region se ponovo poveže); prekid veze region – koren dok podregion drži ceo budžet regiona (zbir se računa iz evidencije uređaja, jer se U regiona vraća na 0, i ne sme preći B regiona); rok po dubini (stablo sa 4 nivoa i Izvor koji namerno kasni sa odgovorom: odbijanje stiže na svaki nivo pre nego što taj nivo odustane); spor klijent (simulator koji prestane da čita: ostali dobijaju odgovore normalno, a spor klijent se posle 5 s odvaja).
-- **Stress test 1:** ~10.000 zahteva iz 100 uređaja istovremeno (sve niti uređaja kreću na isti event). Prolazi ako invarijanta nijednom nije narušena (provera posle svake operacije u T_obrada), ako je broj odobrenih plus odbijenih jednak broju poslatih zahteva i ako je na kraju U = 0 na svim čvorovima.
+- **Stress test 1:** ~10.000 zahteva iz 100 uređaja istovremeno (sve niti uređaja kreću na isti event). Prolazi ako invarijanta nijednom nije narušena (provera posle svake operacije u T_obrada) i ako je broj odobrenih plus odbijenih jednak broju poslatih zahteva. Na kraju, kada su uređaji vratili svu snagu i saobraćaj se smirio, na svakom agregatoru važi `R = W = 0` i U je jednako zbiru H njegovih podređenih agregatora (bez podređenih agregatora `U = 0`). `H − U` nije veće od praga viška, a kod Izvora je dodela korenu jednaka H korena. `U = 0` na svim čvorovima važi samo uz prag viška 0. Uz podrazumevanih 30% podređeni agregator zadržava rezervu u svom H, a ona je deo U njegovog roditelja. Ako su se uređaji na kraju odjavili prekidom veze, provera se radi tek posle isteka karantina.
 - **Stress test 2:** vreme odobravanja kada zahtev mora do korena. Odvojeno se mere dva slučaja:
   - **odobrava koren:** koren pre merenja ima rezervu dovoljnu za sve istovremene zahteve i prag viška 100% (`--prag-viska 100`), pa je ne vraća Izvoru. Rezerva se pravi tako što uređaji pre merenja zatraže i otpuste snagu. Niži nivoi nemaju rezervu i prag im je 0;
   - **odobrava Izvor:** ni koren nema rezervu, a prag je 0 na svim nivoima, pa zahtev prolazi kroz koren do Izvora.
@@ -378,3 +380,5 @@ Curenje memorije i handle-ova proverava se alatom UMDH (snimak pre i posle stres
 | 10 | čvor bez STATUS-a | posle 3 s ispisuje se kao „nedostupan“ | Kratak opis |
 | 11 | gašenje Izvora i Potrošača | opisano uz gašenje Agregatora | Uredno gašenje |
 | 12 | strukture i biblioteke | dodat red novih soketa i podela na Common i Network | Strukture podataka |
+| 13 | kraj stress testa 1 | `R = W = 0`, a U agregatora je jednako zbiru H njegovih podređenih agregatora; `U = 0` svuda samo uz prag viška 0 | Testiranje |
+| 14 | uređaj koji ne čita poruke | ne vidi REVOKE, pa je izvan garancije; karantin ostaje 2 s | Prekid veze |

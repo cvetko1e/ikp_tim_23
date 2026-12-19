@@ -41,7 +41,7 @@ uint32_t Lista_Broj(const Lista* l)
 
 ListaCvor* Lista_DodajNaKraj(Lista* l, const void* vrednost)
 {
-    if (l->velicina_vrednosti == 0 || l->broj == UINT32_MAX) {
+    if (vrednost == nullptr || l->velicina_vrednosti == 0 || l->broj == UINT32_MAX) {
         return nullptr;
     }
 

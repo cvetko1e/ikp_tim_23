@@ -162,7 +162,7 @@ Interne poruke (TICK, DISCONNECT, PARENT_DOWN, PARENT_UP, SHUTDOWN, ZATVORI, PRE
 
 | Polje | Tip | Bajtova | Opis |
 | --- | --- | --- | --- |
-| req_id | uint32 | 4 | jedinstven po vezi; uređaj broji od 1, agregator za upite naviše koristi svoj brojač `up_req_id` |
+| req_id | uint32 | 4 | strogo raste na istoj vezi i veći je od 0; uređaj broji od 1, agregator za upite naviše koristi svoj brojač `up_req_id`. Vrednost 0, ponovljena ili manja od prethodne je greška protokola i prekida vezu |
 | snaga | uint32 | 4 | traženo r u W, mora biti > 0 |
 | rok_ms | uint32 | 4 | za koliko ms pošiljalac mora da dobije odgovor |
 
@@ -247,7 +247,7 @@ PARENT_UP znači samo da je veza uspostavljena. T_obrada je smatra **aktivnom te
 
 - dodelu tog deteta svodi na 0 i vezu označi kao opozvanu;
 - sve dalje poruke sa opozvane veze odbacuje, osim DISCONNECT, na koji šalje ZATVORI (u karantin nema šta da ide, jer je dodela već 0);
-- opozvanu vezu ne računa pri proveri duplog ID-ja, pa dete može odmah ponovo da se prijavi.
+- opozvanu vezu ne računa pri proveri duplog ID-ja, pa dete može odmah ponovo da se prijavi. Isto važi za svaku vezu kojoj je poslat PREKINI, na primer zbog greške protokola.
 
 Podređeni agregator na REVOKE radi korake 1–3 i vezu više ne smatra aktivnom, a na PARENT_DOWN koji sledi radi korak 4, pa se posle 2 s ponovo povezuje. Ako REVOKE ne stigne pre prekida, PARENT_DOWN pokreće sva četiri koraka, pa je ishod isti. Zakasnele poruke stare veze prepoznaju se po identitetu veze i odbacuju. Tako se poništavanje spušta niz celo podstablo.
 

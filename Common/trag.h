@@ -41,5 +41,6 @@ void Trag_Oslobodi(Trag* t);
 void Trag_Dodaj(Trag* t, const ZapisTraga* zapis);
 
 /// Upisuje sve zapise u CSV fajl sa zaglavljem, jedan red po zahtevu. `id_cvora` je čvor koji je
-/// odlučivao. Vraća false ako fajl ne može da se napravi ili upiše.
+/// odlučivao. Poziva ga glavna nit Agregatora kada T_obrada završi. Vraća false ako fajl ne može
+/// da se napravi ili upiše.
 bool Trag_Sacuvaj(const Trag* t, uint32_t id_cvora, const char* putanja);

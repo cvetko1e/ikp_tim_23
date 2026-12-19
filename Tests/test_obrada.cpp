@@ -146,9 +146,11 @@ static bool Vraceno(Ispitni* c, SnagaW snaga)
            p.telo.rel.snaga == snaga;
 }
 
-static bool Stanje(const Ispitni* c, uint64_t H, uint64_t U, uint64_t R, uint64_t W)
+/// Očekivano stanje, uz potpunu proveru invarijanti i u Release verziji.
+static bool Stanje(Ispitni* c, uint64_t H, uint64_t U, uint64_t R, uint64_t W)
 {
-    return c->o.H == H && c->o.U == U && c->o.R == R && c->o.W == W && c->o.brojaci.prekrsaja == 0;
+    return c->o.H == H && c->o.U == U && c->o.R == R && c->o.W == W &&
+           c->o.brojaci.prekrsaja == 0 && Obrada_ProveriInvarijante(&c->o);
 }
 
 /// Čvor sa potvrđenim roditeljem, uređajima A i B i podređenim agregatorom. Izlaz je prazan.
@@ -218,9 +220,54 @@ TEST(Obrada_NeispravnaRegistracija)
     PROVERI(Sledeca(&c, TipPoruke::REGISTER_ACK, UREDJAJ_A, &p));
     Registruj(&c, UREDJAJ_A, Uloga::UREDJAJ, 1002, 0);
     PROVERI(Sledeca(&c, TipPoruke::PREKINI, UREDJAJ_A, &p));
-    PROVERI_JEDNAKO(1, c.o.br_uredjaja);
+    Registruj(&c, UREDJAJ_A, Uloga::UREDJAJ, 1001, 0);  // veza se već prekida
+    PROVERI_JEDNAKO(0, c.o.br_uredjaja);
     PROVERI_JEDNAKO(5, c.o.brojaci.gresaka_protokola);
     PROVERI(Prazan(&c));
+    Oslobodi(&c);
+}
+
+/// Klijent isključen zbog greške ne zauzima ID, a njegova snaga ostaje uračunata u U.
+TEST(Obrada_PonovnaPrijavaIskljucenog)
+{
+    Ispitni c;
+    PROVERI(PripremiPovezan(&c, 100000, 100));
+    Zatrazi(&c, UREDJAJ_A, 1, 10000, 5000);
+    Odgovor(&c, 1, 10000);
+    Zatrazi(&c, UREDJAJ_A, 1, 10000, 5000);  // ponovljen req_id
+    IsprazniIzlaz(&c);
+    PROVERI_JEDNAKO(1, c.o.br_uredjaja);
+
+    const IdVeze nova = {50, 9};
+    Registruj(&c, nova, Uloga::UREDJAJ, 1001, 0);
+    Poruka p;
+    PROVERI(Sledeca(&c, TipPoruke::REGISTER_ACK, nova, &p));
+    PROVERI(p.telo.ack.status == StatusRegistracije::PRIHVACEN);
+    PROVERI(Prazan(&c));
+    PROVERI_JEDNAKO(2, c.o.br_uredjaja);
+    PROVERI(Stanje(&c, 10000, 10000, 0, 0));
+    Oslobodi(&c);
+}
+
+/// REGISTER sa veze ka roditelju ne pravi od roditelja dete, ni pre ni posle REGISTER_ACK.
+TEST(Obrada_RegisterOdRoditelja)
+{
+    Ispitni c;
+    PROVERI(Pripremi(&c, 100000, 100));
+    Dogadjaj(&c, TipPoruke::PARENT_UP, RODITELJ);
+    Registruj(&c, RODITELJ, Uloga::AGREGATOR, 3, 50000);
+    Ack(&c, RODITELJ, StatusRegistracije::PRIHVACEN, 3);
+    Registruj(&c, RODITELJ, Uloga::UREDJAJ, 1001, 0);
+    PROVERI(Prazan(&c));
+    PROVERI_JEDNAKO(0, HashMap_Broj(&c.o.klijenti));
+    PROVERI_JEDNAKO(0, c.o.br_uredjaja + c.o.br_dece);
+    PROVERI_JEDNAKO(2, c.o.brojaci.gresaka_protokola);
+    PROVERI(c.o.stanje_roditelja == StanjeRegistracije::AKTIVNA);
+
+    Registruj(&c, UREDJAJ_A, Uloga::UREDJAJ, 1001, 0);
+    Poruka p;
+    PROVERI(Sledeca(&c, TipPoruke::REGISTER_ACK, UREDJAJ_A, &p));
+    PROVERI(p.telo.ack.status == StatusRegistracije::PRIHVACEN);
     Oslobodi(&c);
 }
 
@@ -553,6 +600,11 @@ TEST(Obrada_NeispravanOdgovor)
     PROVERI(Sledeca(&c, TipPoruke::PREKINI, RODITELJ, &p));
     PROVERI(Odgovoreno(&c, UREDJAJ_A, 2, Razlog::ODOZGO, 0));
     PROVERI(Stanje(&c, 10000, 10000, 0, 0));
+
+    // Veza se gasi, pa nema novih upita. Obećana snaga ostaje kod uređaja.
+    Zatrazi(&c, UREDJAJ_A, 3, 5000, 5000);
+    PROVERI(Odgovoreno(&c, UREDJAJ_A, 3, Razlog::BEZ_RODITELJA, 0));
+    PROVERI(Prazan(&c));
     Oslobodi(&c);
 }
 
@@ -928,6 +980,7 @@ static bool Korak(Simulacija* s, uint32_t cvor)
         return false;
     }
     Obrada_Obradi(&s->cvor[cvor], &p, s->sada, &s->izlaz[cvor]);
+    s->greska = s->greska || !Obrada_ProveriInvarijante(&s->cvor[cvor]);
     while (Red_Uzmi(&s->izlaz[cvor], &p, 0) == IshodReda::Preuzeto) {
         const uint32_t ka = p.veza.broj - 1;
         if (p.tip == TipPoruke::POWER_REQ) {

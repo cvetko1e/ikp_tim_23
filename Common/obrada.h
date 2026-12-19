@@ -43,7 +43,7 @@ struct Klijent {
     uint32_t id;
     SnagaW   odobreno;         ///< ukupno odobreno ovom klijentu
     uint32_t poslednji_req_id; ///< req_id raste, pa manji ili jednak znači ponovljen zahtev
-    bool     iskljucen;        ///< prekršio je protokol i poslat je PREKINI; poruke se odbacuju
+    bool     iskljucen;        ///< poslat mu je PREKINI: čeka DISCONNECT, ne broji se i ne drži ID
 };
 
 /// Zahtev klijenta. U listi čekanja stoji dok snaga ne stigne ili dok ne bude odbijen.
@@ -103,7 +103,8 @@ bool Obrada_Inicijalizuj(Obrada* o, const ObradaPodesavanja* pod);
 void Obrada_Oslobodi(Obrada* o);
 
 /// Obrađuje jedan događaj i stavlja odgovore, upite i STATUS u `izlaz`. `sada_ms` je
-/// GetTickCount64(). Posle događaja proverava invarijante: prekršaj se broji, a u Debug verziji
+/// GetTickCount64(). Posle svakog događaja proverava tri nejednakosti, a zbirove iz mapa u Debug
+/// verziji posle svakog događaja, u Release samo na TICK. Prekršaj se broji, a u Debug verziji
 /// prekida program (assert).
 void Obrada_Obradi(Obrada* o, const Poruka* ulaz, uint64_t sada_ms, Red* izlaz);
 

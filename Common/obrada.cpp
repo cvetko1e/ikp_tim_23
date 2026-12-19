@@ -41,13 +41,21 @@ static Klijent* NadjiKlijenta(const Obrada* o, const IdVeze& veza)
     return k != nullptr && IstaVeza(k->veza, veza) ? k : nullptr;
 }
 
+/// Označava klijenta čija se veza prekida. Od tada se ne broji i ne zauzima svoj ID, a njegova
+/// snaga ostaje u U do DISCONNECT-a.
+static void Iskljuci(Obrada* o, Klijent* k)
+{
+    k->iskljucen = true;
+    --(k->uloga == Uloga::UREDJAJ ? o->br_uredjaja : o->br_dece);
+}
+
 /// Beleži grešku protokola i traži prekid te veze. Klijent ostaje u HM1 do DISCONNECT-a, ali se
 /// njegove poruke do tada odbacuju. `k` je nullptr ako veza nije registrovana.
 static void PrekiniZbogGreske(Obrada* o, Klijent* k, const IdVeze& veza, Red* izlaz)
 {
     ++o->brojaci.gresaka_protokola;
     if (k != nullptr) {
-        k->iskljucen = true;
+        Iskljuci(o, k);
     }
     Poruka p = Poruka_Napravi(TipPoruke::PREKINI);
     Posalji(izlaz, &p, veza);
@@ -201,11 +209,13 @@ struct TrazeniId {
     bool     postoji;
 };
 
-/// Posetilac HM1: da li neki klijent već ima traženi ID.
+/// Posetilac HM1: da li neki klijent već ima traženi ID. Klijent čija se veza prekida sme odmah
+/// ponovo da se prijavi, i pre nego što stigne DISCONNECT stare veze.
 static HashMapAkcija TraziId(uint64_t, void* vrednost, void* kontekst)
 {
     TrazeniId* t = static_cast<TrazeniId*>(kontekst);
-    if (static_cast<const Klijent*>(vrednost)->id == t->id) {
+    const Klijent* k = static_cast<const Klijent*>(vrednost);
+    if (k->id == t->id && !k->iskljucen) {
         t->postoji = true;
     }
     return HashMapAkcija::ZADRZI;
@@ -214,7 +224,14 @@ static HashMapAkcija TraziId(uint64_t, void* vrednost, void* kontekst)
 /// REGISTER od deteta. Dupli ID dobija odbijanje i prekid nove veze, a postojeća ostaje.
 static void ObradiRegister(Obrada* o, const Poruka* p, Red* izlaz)
 {
+    if (IstaVeza(p->veza, o->roditelj)) {
+        ++o->brojaci.gresaka_protokola;  // roditelj ne može da bude i dete na istoj vezi
+        return;
+    }
     Klijent* postojeci = NadjiKlijenta(o, p->veza);
+    if (postojeci != nullptr && postojeci->iskljucen) {
+        return;
+    }
     if (postojeci != nullptr || !IspravnaRegistracija(&p->telo.reg)) {
         PrekiniZbogGreske(o, postojeci, p->veza, izlaz);
         return;
@@ -327,8 +344,10 @@ static void ObradiPowerResp(Obrada* o, const Poruka* p, uint64_t sada_ms, Red* i
         if (resp->snaga <= upit.trazeno) {
             o->H += resp->snaga;
         } else {
-            // Više od traženog bi moglo da probije B. Prekid veze vraća obe strane na nulu.
+            // Više od traženog bi moglo da probije B. Prekid veze vraća obe strane na nulu, a čvor
+            // je već sada bez roditelja, da ne bi slao upite na vezu koja se gasi.
             PrekiniZbogGreske(o, nullptr, o->roditelj, izlaz);
+            o->stanje_roditelja = StanjeRegistracije::NEPOVEZAN;
         }
     }
     ObradiListu(o, sada_ms, izlaz);
@@ -444,6 +463,12 @@ static HashMapAkcija SaberiUpit(uint64_t, void* vrednost, void* kontekst)
     return HashMapAkcija::ZADRZI;
 }
 
+/// Tri nejednakosti iz dizajna. Ne zavisi od broja klijenata i odobrenja.
+static bool VazeNejednakosti(const Obrada* o)
+{
+    return o->U <= o->H && o->H + o->R <= o->pod.budzet && o->U + o->W <= o->H + o->R;
+}
+
 bool Obrada_ProveriInvarijante(Obrada* o)
 {
     Zbirovi z = {};
@@ -455,7 +480,7 @@ bool Obrada_ProveriInvarijante(Obrada* o)
         ceka += static_cast<const ZahtevKlijenta*>(Lista_Vrednost(c))->snaga;
     }
 
-    return o->U <= o->H && o->H + o->R <= o->pod.budzet && o->U + o->W <= o->H + o->R &&
+    return VazeNejednakosti(o) &&
            o->U == z.odobreno_uredjajima + z.odobreno_agregatorima + Karantin_Ukupno(&o->karantin) &&
            z.odobrenja == z.odobreno_uredjajima && o->R == z.upiti && o->W == ceka;
 }
@@ -543,7 +568,13 @@ void Obrada_Obradi(Obrada* o, const Poruka* ulaz, uint64_t sada_ms, Red* izlaz)
         break;  // prekidi, REVOKE i SHUTDOWN: A5
     }
 
-    if (!Obrada_ProveriInvarijante(o)) {
+#ifdef NDEBUG
+    // Potpuna provera obilazi sva odobrenja. Posle svakog događaja bi kvarila merenje kašnjenja.
+    const bool potpuna = ulaz->tip == TipPoruke::TICK;
+#else
+    const bool potpuna = true;
+#endif
+    if (!(potpuna ? Obrada_ProveriInvarijante(o) : VazeNejednakosti(o))) {
         ++o->brojaci.prekrsaja;
         assert(!"Invarijanta budzeta nije ispunjena");
     }

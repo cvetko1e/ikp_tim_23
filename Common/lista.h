@@ -56,8 +56,9 @@ void Lista_Isprazni(Lista* l);
 /// Broj elemenata.
 uint32_t Lista_Broj(const Lista* l);
 
-/// Dodaje kopiju vrednosti na kraj. Vraća njen čvor, ili nullptr ako lista nije inicijalizovana
-/// ili nema memorije; tada se lista ne menja.
+/// Dodaje kopiju vrednosti na kraj. Vraća njen čvor, ili nullptr ako je `vrednost` nullptr, ako
+/// lista nije inicijalizovana ili nema memorije; tada se lista ne menja. Za razliku od
+/// HashMap_Dodaj, nullptr ovde ne znači vrednost popunjenu nulama.
 ListaCvor* Lista_DodajNaKraj(Lista* l, const void* vrednost);
 
 /// Prvi (najstariji) čvor, ili nullptr ako je lista prazna.

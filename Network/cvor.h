@@ -14,7 +14,9 @@
  * - uzima događaje iz `ulaz` (Red_Uzmi) dok ne dobije SHUTDOWN, koji je uvek poslednji;
  * - odgovore, upite, STATUS, REVOKE, ZATVORI i PREKINI stavlja u `izlaz`;
  * - za svaki DISCONNECT i PARENT_DOWN stavi tačno jedan ZATVORI za tu vezu, a posle
- *   PARENT_DOWN pozove Roditelj_PonovoPovezi(roditelj, &p.veza);
+ *   PARENT_DOWN pozove Roditelj_PonovoPovezi(roditelj, &p.veza). Prava obrada (A5) to radi
+ *   tek 2 s posle PARENT_DOWN (KARANTIN, DIZAJN „Prekid veze“), pa T_roditelj sam ne čeka:
+ *   na poziv odmah pokušava, a posle neuspeha svake 1 s. Privremena obrada ga poziva odmah;
  * - posle SHUTDOWN-a zatvori `izlaz` (Red_Zatvori) i vrati se (korak 3).
  *
  * Gašenje, Cvor_Zaustavi (PODELA 5.5):

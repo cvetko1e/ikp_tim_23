@@ -67,7 +67,8 @@ RoditeljPodesavanja Roditelj_Podrazumevano();
 bool Roditelj_Pokreni(Roditelj* r, Mreza* mreza, Red* izlaz, const RoditeljPodesavanja* pod);
 
 /// Poziva T_obrada posle obrade PARENT_DOWN (i ZATVORI za tu vezu): nit odmah pokušava novu
-/// vezu. `stara` je IdVeze iz PARENT_DOWN. Poziv za vezu koja nije trenutna (poređenje soketa i
+/// vezu. Pauzu pre poziva bira T_obrada (A5 čeka 2 s, vidi cvor.h). `stara` je IdVeze iz
+/// PARENT_DOWN. Poziv za vezu koja nije trenutna (poređenje soketa i
 /// broja; npr. zakasneli PARENT_DOWN starije veze ili veza čija predaja nije uspela) nema
 /// efekta, pa ne može da otvori drugu vezu ka roditelju dok prva radi. Bezbedno iz bilo koje
 /// niti, i nad nuliranom strukturom pre Roditelj_Pokreni.

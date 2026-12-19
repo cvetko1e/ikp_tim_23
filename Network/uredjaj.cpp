@@ -95,9 +95,25 @@ void Razresi(Uredjaj* u, ZapisZahteva* z, IshodZahteva ishod)
     }
 }
 
+/// Zahtev bez odgovora do isteka čekanja postaje IZGUBLJEN.
+void OznaciIstekle(Uredjaj* u)
+{
+    if (u->cekaju == 0) {
+        return;
+    }
+    const uint64_t sada = Sada();
+    for (uint32_t i = 0; i < u->poslednji_req; ++i) {
+        ZapisZahteva* z = &u->zapisi[i];
+        if (z->ishod == IshodZahteva::CEKA && sada >= z->poslat_ms + u->pod->cekanje_ms) {
+            Razresi(u, z, IshodZahteva::IZGUBLJEN);
+        }
+    }
+}
+
 /// Zatvara vezu. Zahtevi koji čekaju odgovor postaju PREKINUT, a odobrena snaga se od tog
-/// trenutka više ne koristi (PODELA 5.4). `pukla` razlikuje prekid aktivne veze od zatvaranja
-/// koje je uređaj sam izabrao (kraj, gašenje, neuspela registracija).
+/// trenutka više ne koristi (PODELA 5.4). `pukla` razlikuje prekid veze od zatvaranja koje je
+/// uređaj sam izabrao (kraj, gašenje, neuspela registracija). Kada je veza pukla, zahtev kome
+/// je čekanje već isteklo ostaje IZGUBLJEN; pri gašenju su svi koji čekaju PREKINUT.
 void ZatvoriVezu(Uredjaj* u, bool pukla)
 {
     if (u->soket == INVALID_SOCKET) {
@@ -105,10 +121,13 @@ void ZatvoriVezu(Uredjaj* u, bool pukla)
     }
     Soket_Zatvori(&u->soket);
     KruzniBafer_Isprazni(&u->rx);
-    if (pukla && u->registrovan) {
+    if (pukla && u->registrovan && !u->kraj) {
         ++u->stat.prekida_veze;
     }
     u->registrovan = false;
+    if (pukla) {
+        OznaciIstekle(u);
+    }
     if (u->cekaju == 0 && u->drzi == 0) {
         return;
     }
@@ -126,10 +145,20 @@ void ZatvoriVezu(Uredjaj* u, bool pukla)
 }
 
 /// Šalje celu poruku na neblokirajući soket. Kada je bafer soketa pun, čeka na writefds u
-/// koracima od 100 ms. Ako veza pukne ili počne gašenje, zatvara vezu i vraća false.
-bool Posalji(Uredjaj* u, const Poruka* p)
+/// koracima od 100 ms, a najviše TX_SPOR_MS (5 s) ukupno. Posle FIN-a (`kraj`) ne šalje ništa
+/// i vraća false. Ako je već počelo gašenje, ako veza pukne ili slanje ne napreduje, zatvara
+/// vezu i vraća false. U `*predato` upisuje koliko je bajtova predato soketu.
+bool Posalji(Uredjaj* u, const Poruka* p, int* predato = nullptr)
 {
-    if (u->soket == INVALID_SOCKET) {
+    int poslato = 0;
+    if (predato != nullptr) {
+        *predato = 0;
+    }
+    if (u->soket == INVALID_SOCKET || u->kraj) {
+        return false;
+    }
+    if (Zaustavljen(u)) {
+        ZatvoriVezu(u, false);  // posle stop-a uređaj ne šalje ni zahteve ni RELEASE
         return false;
     }
     uint8_t buf[MAX_PORUKA_B];
@@ -138,14 +167,18 @@ bool Posalji(Uredjaj* u, const Poruka* p)
         ZatvoriVezu(u, false);
         return false;
     }
-    int poslato = 0;
+    const uint64_t rok = Sada() + Konst::TX_SPOR_MS;
     while (poslato < n) {
         const int r = send(u->soket, reinterpret_cast<const char*>(buf) + poslato, n - poslato, 0);
         if (r > 0) {
             poslato += r;
+            if (predato != nullptr) {
+                *predato = poslato;
+            }
             continue;
         }
-        if (r == SOCKET_ERROR && WSAGetLastError() == WSAEWOULDBLOCK && !Zaustavljen(u)) {
+        if (r == SOCKET_ERROR && WSAGetLastError() == WSAEWOULDBLOCK && !Zaustavljen(u) &&
+            Sada() < rok) {
             fd_set pisanje;
             FD_ZERO(&pisanje);
             FD_SET(u->soket, &pisanje);
@@ -181,7 +214,10 @@ void ObradiOdgovor(Uredjaj* u, const TeloPowerResp* r)
 {
     const uint64_t qpc = Qpc();
     const uint64_t sada = Sada();
-    if (r->req_id == 0 || r->req_id > u->poslednji_req) {
+    // Odgovor važi samo na potvrđenoj vezi i za req_id poslat na njoj. Odgovori na zahteve stare
+    // veze ne mogu da stignu na novu, pa se broje kao nepoznati i ne menjaju zapise.
+    if (!u->registrovan || r->req_id < u->prvi_req || r->req_id > u->poslednji_req ||
+        r->req_id == 0) {
         ++u->stat.nepoznatih;
         return;
     }
@@ -390,6 +426,8 @@ bool PoveziIRegistruj(Uredjaj* u)
         if (u->soket != INVALID_SOCKET) {
             KruzniBafer_Isprazni(&u->rx);
             u->ack = NEMA_ACK;
+            u->kraj = false;
+            u->prvi_req = u->poslednji_req + 1;
             Poruka reg = Poruka_Napravi(TipPoruke::REGISTER);
             reg.telo.reg.tip_klijenta = Uloga::UREDJAJ;
             reg.telo.reg.id = u->id;
@@ -407,11 +445,11 @@ bool PoveziIRegistruj(Uredjaj* u)
             if (k == Kraj::USLOV) {
                 ++u->stat.odbijenih_registracija;  // DUPLI_ID: ponovo tek posle 2 s
                 pauza = pod->pauza_posle_odbijanja_ms;
-            } else if (k != Kraj::STOP) {
+            } else if (k != Kraj::STOP && !Zaustavljen(u)) {
                 ++u->stat.neuspelih_povezivanja;
             }
             ZatvoriVezu(u, false);
-            if (k == Kraj::STOP) {
+            if (Zaustavljen(u)) {
                 return false;
             }
         } else {
@@ -426,41 +464,43 @@ bool PoveziIRegistruj(Uredjaj* u)
     }
 }
 
-/// Šalje POWER_REQ sa sledećim req_id. Vraća zapis, ili nullptr ako slanje nije uspelo (tada je
-/// veza zatvorena, a zapis PREKINUT).
+/// Šalje POWER_REQ sa sledećim req_id. Vraća zapis u stanju CEKA, ili nullptr ako slanje nije
+/// uspelo (veza je tada zatvorena). Zahtev od kog soketu nije predat nijedan bajt ostaje
+/// neposlat i req_id se ne troši; delimično predat zahtev je poslat i PREKINUT.
 ZapisZahteva* PosaljiZahtev(Uredjaj* u)
 {
-    const uint32_t req_id = ++u->poslednji_req;
+    if (u->soket == INVALID_SOCKET || !u->registrovan) {
+        return nullptr;
+    }
+    const uint32_t req_id = u->poslednji_req + 1;
     ZapisZahteva* z = &u->zapisi[req_id - 1];
-    z->req_id = req_id;
-    z->snaga = SlucajnaSnaga(u);
-    z->ishod = IshodZahteva::CEKA;
-    z->razlog = Razlog::OK;
-    ++u->cekaju;
-    ++u->stat.poslato;
+    const SnagaW snaga = SlucajnaSnaga(u);
 
     Poruka p = Poruka_Napravi(TipPoruke::POWER_REQ);
     p.telo.req.req_id = req_id;
-    p.telo.req.snaga = z->snaga;
+    p.telo.req.snaga = snaga;
     p.telo.req.rok_ms = u->pod->rok_ms;
-    z->qpc_slanja = Qpc();
-    z->poslat_ms = Sada();
-    return Posalji(u, &p) ? z : nullptr;
-}
-
-/// Zahtev bez odgovora do isteka čekanja postaje IZGUBLJEN.
-void OznaciIstekle(Uredjaj* u)
-{
-    if (u->cekaju == 0) {
-        return;
+    const uint64_t qpc = Qpc();
+    const uint64_t poslat = Sada();
+    int predato = 0;
+    const bool ok = Posalji(u, &p, &predato);
+    if (predato == 0) {
+        return nullptr;  // ništa nije otišlo: zapis ostaje NEPOSLAT
     }
-    const uint64_t sada = Sada();
-    for (uint32_t i = 0; i < u->poslednji_req; ++i) {
-        ZapisZahteva* z = &u->zapisi[i];
-        if (z->ishod == IshodZahteva::CEKA && sada >= z->poslat_ms + u->pod->cekanje_ms) {
-            Razresi(u, z, IshodZahteva::IZGUBLJEN);
-        }
+    u->poslednji_req = req_id;
+    z->req_id = req_id;
+    z->snaga = snaga;
+    z->razlog = Razlog::OK;
+    z->qpc_slanja = qpc;
+    z->poslat_ms = poslat;
+    ++u->stat.poslato;
+    if (!ok) {
+        Razresi(u, z, IshodZahteva::PREKINUT);  // deo poruke je otišao, a veza je zatvorena
+        return nullptr;
     }
+    z->ishod = IshodZahteva::CEKA;
+    ++u->cekaju;
+    return z;
 }
 
 /// Čeka zajednički početak i za to vreme čita poruke.
@@ -484,8 +524,11 @@ void RadiNormalno(Uredjaj* u)
 {
     const UredjajPodesavanja* pod = u->pod;
     while (u->poslednji_req < pod->zahteva && !Zaustavljen(u)) {
-        if (u->soket == INVALID_SOCKET && !PoveziIRegistruj(u)) {
-            return;
+        if (u->soket == INVALID_SOCKET) {
+            if (!PoveziIRegistruj(u)) {
+                return;
+            }
+            continue;  // stop je mogao da stigne tokom registracije
         }
         ZapisZahteva* z = PosaljiZahtev(u);
         if (z == nullptr) {
@@ -524,6 +567,10 @@ void CitajDoTisine(Uredjaj* u, uint32_t ms)
 void RadiSporo(Uredjaj* u)
 {
     const UredjajPodesavanja* pod = u->pod;
+    // Veza je mogla da pukne dok je uređaj čekao zajednički početak.
+    if (u->soket == INVALID_SOCKET && (!PoveziIRegistruj(u) || Zaustavljen(u))) {
+        return;
+    }
     ZapisZahteva* prvi = PosaljiZahtev(u);
     if (prvi != nullptr &&
         Cekaj(u, prvi->poslat_ms + pod->cekanje_ms, Odgovoren, prvi) == Kraj::ISTEKLO) {
@@ -546,21 +593,37 @@ void RadiSporo(Uredjaj* u)
     OznaciIstekle(u);
 }
 
-/// Uredan kraj veze posle testa: vraća snagu koju još drži, šalje FIN i čita dok agregator ne
-/// zatvori vezu (najviše 1 s). Zato se soket zatvara bez nepročitanih podataka, pa Windows
-/// šalje FIN, a ne RST, i RELEASE sigurno stiže do agregatora.
+/// Da li svaki izgubljen zahtev sa trenutne veze ima (zakasneli) odgovor.
+bool SviZakasneliStigli(const Uredjaj* u, const ZapisZahteva*)
+{
+    for (uint32_t req_id = u->prvi_req; req_id <= u->poslednji_req && req_id > 0; ++req_id) {
+        const ZapisZahteva* z = &u->zapisi[req_id - 1];
+        if (z->ishod == IshodZahteva::IZGUBLJEN && !z->zakasneo) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/// Uredan kraj veze posle testa. Najviše 1 s čeka zakasnele odgovore na izgubljene zahteve
+/// (smer slanja je još otvoren, pa zakasnelo odobrenje može da vrati), vraća snagu koju još
+/// drži, šalje FIN i čita dok agregator ne zatvori vezu (najviše 1 s). Zato se soket zatvara
+/// bez nepročitanih podataka, pa Windows šalje FIN, a ne RST, i RELEASE sigurno stiže.
 void ZavrsiUredno(Uredjaj* u)
 {
+    if (u->soket != INVALID_SOCKET && !SviZakasneliStigli(u, nullptr)) {
+        Cekaj(u, Sada() + ZATVARANJE_MS, SviZakasneliStigli, nullptr);
+    }
     for (uint32_t i = 0; i < u->poslednji_req && u->drzi > 0 && u->soket != INVALID_SOCKET; ++i) {
         ZapisZahteva* z = &u->zapisi[i];
         if (z->ishod == IshodZahteva::ODOBREN && z->kraj_ms == 0) {
             VratiSnagu(u, z);
         }
     }
-    if (u->soket == INVALID_SOCKET) {
+    if (u->soket == INVALID_SOCKET || Zaustavljen(u)) {
         return;
     }
-    u->registrovan = false;  // kraj veze koji je uređaj tražio nije prekid
+    u->kraj = true;  // kraj veze koji je uređaj tražio nije prekid; posle FIN-a nema slanja
     shutdown(u->soket, SD_SEND);
     const uint64_t rok = Sada() + ZATVARANJE_MS;
     while (u->soket != INVALID_SOCKET && !Zaustavljen(u) && Sada() < rok) {
@@ -588,8 +651,9 @@ unsigned __stdcall Uredjaj_Petlja(void* arg)
                 RadiNormalno(u);
             }
         }
-        OznaciIstekle(u);
+        // Na gašenje zahtev koji čeka ostaje PREKINUT i kada mu je čekanje upravo isteklo.
         if (!Zaustavljen(u)) {
+            OznaciIstekle(u);
             ZavrsiUredno(u);
         }
     }
@@ -658,6 +722,9 @@ bool Uredjaj_Inicijalizuj(Uredjaj* u, const UredjajPodesavanja* pod, const Adres
     u->pod = pod;
     u->adresa = *adresa;
     u->id = id;
+    // Dok nit ne pošalje ništa, svi zahtevi su neposlati; tako je i uređaj čija nit nije
+    // pokrenuta dosledan u izveštaju. Nit na kraju upisuje stvaran broj.
+    u->stat.neposlato = pod->zahteva;
     // Seme zavisi od id-ja i kruga, pa se tražene snage ponavljaju pri istom pokretanju.
     u->slucajno = (id * 2654435761u) ^ (pod->krug * 0x9E3779B9u) ^ 0xA5A5A5A5u;
     if (u->slucajno == 0) {

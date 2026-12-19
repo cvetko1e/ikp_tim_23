@@ -24,9 +24,14 @@
  *  6. Posle gubitka veze zahtev koji čeka je PREKINUT. Pre sledećeg zahteva uređaj se ponovo
  *     povezuje i registruje (korak 1).
  *  7. Kraj: kada pošalje sve zahteve, uređaj vraća snagu koju još drži (RELEASE) i zatvara soket.
+ *     Pre FIN-a najviše 1 s čeka zakasnele odgovore na izgubljene zahteve sa trenutne veze, da bi
+ *     zakasnelo odobrenje mogao da vrati.
  *     Na `stop` (q ili Ctrl+C) ne šalje nove zahteve ni RELEASE, prekida čekanje (najviše
  *     100 ms) i zatvara soket. Zahtev koji je tada čekao odgovor je PREKINUT, a neposlati ostaju
- *     NEPOSLAT.
+ *     NEPOSLAT. Izuzetak je connect() u toku: Soket_Povezi čeka do `povezivanje_ms` (1 s) i
+ *     ne prati stop, pa gašenje dok agregator nije dostupan traje do 1 s.
+ *  8. Zahtev se broji kao poslat tek kada je bar deo poruke predat soketu. Slanje koje 5 s ne
+ *     napreduje (agregator ne čita) zatvara vezu.
  *
  * Spor klijent (`spor`, PODELA T4-K1 i T4-Z): prvi zahtev uređaj obradi normalno i odobrenu
  * snagu zadrži. Zatim bez čitanja pošalje sve ostale zahteve jedan za drugim i `spor_ms` ne čita
@@ -137,8 +142,11 @@ struct Uredjaj {
     SOCKET      soket;
     KruzniBafer rx;
     bool        registrovan;     ///< veza je aktivna (stigao je REGISTER_ACK PRIHVACEN)
+    bool        kraj;            ///< uređaj je poslao FIN (uredan kraj); ništa se više ne šalje
     int         ack;             ///< status pristiglog REGISTER_ACK, -1 dok ga nema
     uint32_t    poslednji_req;   ///< poslednji poslat req_id (0 = nijedan)
+    uint32_t    prvi_req;        ///< prvi req_id poslat na trenutnoj vezi; odgovori na manje
+                                 ///< req_id (stare veze) su nepoznati
     uint32_t    cekaju;          ///< koliko zapisa je u stanju CEKA
     uint32_t    drzi;            ///< koliko odobrenih zahteva trenutno koristi snagu
                                  ///< (ODOBREN i kraj_ms == 0)
@@ -152,7 +160,8 @@ bool Uredjaj_Inicijalizuj(Uredjaj* u, const UredjajPodesavanja* pod, const Adres
                           uint32_t id);
 
 /// Pokreće nit uređaja (_beginthreadex, mali stek). Vraća false ako nit nije napravljena; tada
-/// pozivalac mora sam da poveća *spremnih, jer ga nit neće povećati.
+/// pozivalac mora sam da poveća *spremnih, jer ga nit neće povećati. Takav uređaj u izveštaju
+/// ima sve zahteve NEPOSLAT (stat.neposlato = zahteva od Uredjaj_Inicijalizuj).
 bool Uredjaj_Pokreni(Uredjaj* u);
 
 /// Čeka da se nit završi (INFINITE) i zatvara njen handle. Bezbedno i kada nit nije pokrenuta.

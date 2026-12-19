@@ -373,6 +373,12 @@ bool Konfig_Potrosac(int argc, char** argv, KonfigPotrosaca* k, char* greska, si
         PostaviGresku(greska, kap, "opseg ID-jeva uređaja izlazi van uint32", nullptr);
         return false;
     }
+    // Izveštaj sabira brojače svih uređaja u uint32_t.
+    if (static_cast<uint64_t>(k->broj_uredjaja) * k->zahteva_po_uredjaju > 0xFFFFFFFFull) {
+        PostaviGresku(greska, kap, "ukupan broj zahteva (uredjaja * zahteva) izlazi van uint32",
+                      nullptr);
+        return false;
+    }
     return true;
 }
 

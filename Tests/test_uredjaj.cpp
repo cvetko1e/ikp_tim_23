@@ -269,6 +269,20 @@ struct TestUredjaj {
         return true;
     }
 
+    /// Nit je obradila `broj` odobrenja. Brojač čita atomski, jer ga nit još menja.
+    bool Odobreno(uint32_t broj, uint32_t ms = CEKANJE_MS)
+    {
+        volatile LONG* brojac = reinterpret_cast<volatile LONG*>(&u.stat.odobreno);
+        const uint64_t rok = GetTickCount64() + ms;
+        while (static_cast<uint32_t>(InterlockedCompareExchange(brojac, 0, 0)) < broj) {
+            if (GetTickCount64() >= rok) {
+                return false;
+            }
+            Sleep(1);
+        }
+        return true;
+    }
+
     /// Nit uređaja se završila.
     bool Zavrsio(uint32_t ms = CEKANJE_MS)
     {
@@ -323,6 +337,15 @@ TEST(Uredjaj_NeispravnaPodesavanja)
     p.stop = nullptr;
     PROVERI(!Uredjaj_Inicijalizuj(&u, &p, &a, 1000));
     PROVERI(!Uredjaj_Inicijalizuj(&u, &t.pod, nullptr, 1000));
+    Uredjaj_Oslobodi(&u);
+
+    // Uređaj čija nit nije pokrenuta ima sve zahteve neposlate, pa je izveštaj dosledan.
+    p = t.pod;
+    p.zahteva = 4;
+    PROVERI(Uredjaj_Inicijalizuj(&u, &p, &a, 1000));
+    PROVERI_JEDNAKO(4, u.stat.neposlato);
+    PROVERI(u.zapisi[3].ishod == IshodZahteva::NEPOSLAT && u.zapisi[3].req_id == 0);
+    Uredjaj_Oslobodi(&u);
     Uredjaj_Oslobodi(&u);
 }
 
@@ -414,10 +437,8 @@ TEST(Uredjaj_IstekZakasneloIDupliOdgovor)
     t.pod.cekanje_ms = 300;
     PROVERI(Pocni(&a, &t));
     PROVERI(a.PrimiZahtev(1));
-    const uint64_t prvi = GetTickCount64();
     // Bez odgovora: posle 300 ms zahtev je izgubljen i stiže sledeći.
     PROVERI(a.PrimiZahtev(2));
-    PROVERI(GetTickCount64() - prvi >= 250);
     // Zakasnelo odobrenje uređaj odmah vraća.
     PROVERI(a.Odgovori(1, true, Razlog::OK, 5000));
     PROVERI(a.PrimiRelease(1, 5000));
@@ -443,6 +464,53 @@ TEST(Uredjaj_IstekZakasneloIDupliOdgovor)
     PROVERI(z1.zakasneo);
     PROVERI(z1.odgovor_ms != 0 && z1.kraj_ms != 0);
     PROVERI_JEDNAKO(0, z1.kasnjenje_us);
+    // Drugi zahtev je poslat tek kada je čekanje prvog (300 ms) isteklo; sat ima korak ~16 ms.
+    PROVERI(t.u.zapisi[1].poslat_ms >= z1.poslat_ms + 280);
+}
+
+TEST(Uredjaj_ZakasneloOdobrenjePoslePoslednjegZahteva)
+{
+    Lazni a;
+    TestUredjaj t;
+    t.pod.rok_ms = 100;
+    t.pod.cekanje_ms = 300;
+    PROVERI(Pocni(&a, &t));
+    PROVERI(a.PrimiZahtev(1));
+    PROVERI(a.Tisina(500));  // čekanje je isteklo, a uređaj još ne zatvara vezu
+    // Pre FIN-a uređaj čeka zakasneli odgovor, pa odobrenje može da vrati.
+    PROVERI(a.Odgovori(1, true, Razlog::OK, 5000));
+    PROVERI(a.PrimiRelease(1, 5000));
+    PROVERI(a.CekajKraj());
+    PROVERI(t.Zavrsio());
+    PROVERI_JEDNAKO(1, t.u.stat.izgubljeno);
+    PROVERI_JEDNAKO(1, t.u.stat.zakasnelo);
+    PROVERI_JEDNAKO(1, t.u.stat.release);
+}
+
+TEST(Uredjaj_OdgovorPrePotvrdeNoveVezeJeNepoznat)
+{
+    Lazni a;
+    TestUredjaj t;
+    t.pod.zahteva = 2;
+    PROVERI(Pocni(&a, &t, 1600));
+    PROVERI(a.PrimiZahtev(1));
+    a.ZatvoriVezu();
+    PROVERI(a.Prihvati());
+    Poruka reg;
+    PROVERI(a.Primi(&reg));
+    PROVERI(reg.tip == TipPoruke::REGISTER);
+    // Odgovor na zahtev stare veze, i to pre REGISTER_ACK: ne sme da promeni zapis ni da
+    // izazove RELEASE.
+    PROVERI(a.Odgovori(1, true, Razlog::OK, 5000));
+    Poruka ack = Poruka_Napravi(TipPoruke::REGISTER_ACK);
+    PROVERI(a.Posalji(&ack));
+    PROVERI(a.PrimiZahtev(2));
+    PROVERI(a.Odgovori(2, false, Razlog::BUDZET, 0));
+    PROVERI(a.CekajKraj());
+    PROVERI(t.Zavrsio());
+    PROVERI_JEDNAKO(1, t.u.stat.nepoznatih);
+    PROVERI_JEDNAKO(0, t.u.stat.release);
+    PROVERI(t.u.zapisi[0].ishod == IshodZahteva::PREKINUT);
 }
 
 TEST(Uredjaj_PrekidVezePaPonovnaRegistracija)
@@ -479,9 +547,10 @@ TEST(Uredjaj_DupliIdPaPonovo)
     PROVERI(a.ok);
     PROVERI(t.Pokreni(a.adresa, 2000));
     PROVERI(a.Prihvati());
+    // Uređaj pauzu počinje tek kada primi DUPLI_ID, dakle posle ovog trenutka.
+    const uint64_t odbijen = GetTickCount64();
     PROVERI(a.Registruj(2000, StatusRegistracije::DUPLI_ID));
     a.ZatvoriVezu();  // roditelj posle DUPLI_ID šalje PREKINI
-    const uint64_t odbijen = GetTickCount64();
     PROVERI(a.Prihvati());
     PROVERI(GetTickCount64() - odbijen >= 80);  // pauza_posle_odbijanja_ms = 100
     PROVERI(a.Registruj(2000));
@@ -529,7 +598,7 @@ TEST(Uredjaj_GasenjeDokKoristiSnagu)
     PROVERI(Pocni(&a, &t));
     PROVERI(a.PrimiZahtev(1));
     PROVERI(a.Odgovori(1, true, Razlog::OK, 5000));
-    Sleep(50);
+    PROVERI(t.Odobreno(1));  // nit je obradila odobrenje i sada drži snagu
     SetEvent(t.stop);
     PROVERI(t.Zavrsio(1000));
     PROVERI(a.CekajKraj());  // na gašenje uređaj ne šalje RELEASE (DIZAJN, Uredno gašenje)
@@ -638,7 +707,6 @@ TEST(Uredjaj_SporKlijentNeCitaPaKasnoVidiRevoke)
     PROVERI(a.Odgovori(3, false, Razlog::BUDZET, 0));
     PROVERI(a.Odgovori(4, true, Razlog::OK, 5000));
     PROVERI(a.Opozovi());
-    const uint64_t opozvano = GetTickCount64();
     PROVERI(a.Tisina(200));  // uređaj ne čita, pa ni ne odgovara
     PROVERI(a.CekajKraj(4000));
     PROVERI(t.Zavrsio());
@@ -650,7 +718,60 @@ TEST(Uredjaj_SporKlijentNeCitaPaKasnoVidiRevoke)
     PROVERI_JEDNAKO(3, s.opozvano);
     PROVERI_JEDNAKO(0, s.release);
     PROVERI(t.u.zapisi[0].opozvan);
-    // REVOKE je pročitan tek posle pauze od 400 ms.
-    PROVERI(t.u.zapisi[0].kraj_ms >= opozvano + 200);
-    PROVERI(t.u.zapisi[1].odgovor_ms >= opozvano + 200);
+    // Pauza od 400 ms počinje posle slanja četvrtog zahteva; REVOKE i odgovori pročitani su
+    // tek posle nje (sat ima korak ~16 ms).
+    const uint64_t pauza_od = t.u.zapisi[3].poslat_ms;
+    PROVERI(t.u.zapisi[0].kraj_ms >= pauza_od + 370);
+    PROVERI(t.u.zapisi[1].odgovor_ms >= pauza_od + 370);
+}
+
+TEST(Uredjaj_SporKlijentVezaPuklaPrePocetka)
+{
+    Lazni a;
+    TestUredjaj t;
+    t.pod.zahteva = 2;
+    t.pod.spor = true;
+    t.pod.spor_ms = 100;
+    PROVERI(a.ok);
+    PROVERI(t.Pokreni(a.adresa, 1700));
+    PROVERI(a.Prihvati());
+    PROVERI(a.Registruj(1700));
+    PROVERI(t.Spreman());
+    a.ZatvoriVezu();  // veza pukne dok uređaj čeka zajednički početak
+    Sleep(100);
+    SetEvent(t.start);
+    PROVERI(a.Prihvati());
+    PROVERI(a.Registruj(1700));
+    PROVERI(a.PrimiZahtev(1));
+    PROVERI(a.Odgovori(1, false, Razlog::BUDZET, 0));
+    PROVERI(a.PrimiZahtev(2));
+    PROVERI(a.Odgovori(2, false, Razlog::BUDZET, 0));
+    PROVERI(a.CekajKraj());
+    PROVERI(t.Zavrsio());
+    PROVERI_JEDNAKO(1, t.u.stat.prekida_veze);
+    PROVERI_JEDNAKO(2, t.u.stat.registracija);
+    PROVERI_JEDNAKO(2, t.u.stat.poslato);
+    PROVERI_JEDNAKO(2, t.u.stat.odbijeno);
+}
+
+TEST(Uredjaj_SporKlijentIstekaoPrePrekida)
+{
+    Lazni a;
+    TestUredjaj t;
+    t.pod.zahteva = 2;
+    t.pod.spor = true;
+    t.pod.spor_ms = 800;
+    t.pod.rok_ms = 100;
+    t.pod.cekanje_ms = 300;
+    PROVERI(Pocni(&a, &t));
+    PROVERI(a.PrimiZahtev(1));
+    PROVERI(a.Odgovori(1, false, Razlog::BUDZET, 0));
+    PROVERI(a.PrimiZahtev(2, nullptr, 1000));
+    Sleep(500);       // čekanje drugog zahteva (300 ms) ističe dok uređaj ne čita
+    a.ZatvoriVezu();  // uređaj prekid vidi tek posle pauze
+    PROVERI(t.Zavrsio());
+    PROVERI_JEDNAKO(1, t.u.stat.izgubljeno);
+    PROVERI_JEDNAKO(0, t.u.stat.prekinuto);
+    PROVERI_JEDNAKO(1, t.u.stat.prekida_veze);
+    PROVERI(t.u.zapisi[1].ishod == IshodZahteva::IZGUBLJEN);
 }

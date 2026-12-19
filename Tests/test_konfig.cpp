@@ -235,6 +235,12 @@ TEST(Konfig_PotrosacOpcijeK10)
              A("--spor-ms"), A("0"));
         PROVERI(!Konfig_Potrosac(argc, argv, &k, greska, sizeof(greska)));
     }
+    {
+        // 10.000 * 1.000.000 zahteva ne staje u uint32_t brojače izveštaja.
+        ARGV(A("Potrosac.exe"), A("--agregator"), A("127.0.0.1:5004"), A("--prvi-id"), A("1000"),
+             A("--uredjaja"), A("10000"), A("--zahteva"), A("1000000"));
+        PROVERI(!Konfig_Potrosac(argc, argv, &k, greska, sizeof(greska)));
+    }
 }
 
 TEST(Konfig_OpcijaNijeVrednost)

@@ -67,3 +67,7 @@ bool Red_ZavrsiUlaz(Red* red);
 
 /// Trenutni broj poruka u redu (za testove i dijagnostiku).
 uint32_t Red_Broj(Red* red);
+
+/// Da li je red zatvoren za upis (Red_Zatvori ili Red_ZavrsiUlaz). Proizvođač tako razlikuje
+/// zatvoren red od neuspelog proširenja niza kada Red_Stavi vrati false.
+bool Red_JeZatvoren(Red* red);

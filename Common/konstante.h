@@ -25,6 +25,8 @@ constexpr uint32_t GASENJE_SLANJE_MS    = 1000;   ///< koliko T_send prazni bafe
 
 // Limiti
 constexpr uint32_t MAX_VEZA_PO_TIO      = 63;         ///< 64. mesto u select() je soket za buđenje
+constexpr uint32_t MAX_TIO_NITI         = 16;         ///< najviše T_io niti, tj. 16 * 63 = 1008 veza
+constexpr int      LISTEN_RED           = 128;        ///< backlog za listen()
 constexpr uint32_t RX_BAFER_B           = 4096;       ///< kružni bafer po vezi
 constexpr uint32_t TX_MAX_B             = 64 * 1024;  ///< izlazni bafer veze preko ovoga -> spor klijent
 constexpr uint32_t PRAG_VISKA_PROCENAT  = 30;         ///< podrazumevani prag vraćanja viška (H - U > 30% B)

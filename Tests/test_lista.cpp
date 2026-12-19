@@ -70,6 +70,24 @@ TEST(Lista_NeinicijalizovanaLista)
     Lista_Oslobodi(&l);
 }
 
+/// Dodavanje bez vrednosti se odbija, a postojeći elementi ostaju.
+TEST(Lista_DodavanjeBezVrednosti)
+{
+    Lista l;
+    PROVERI(Lista_Inicijalizuj(&l, sizeof(uint32_t)));
+    PROVERI(Lista_DodajNaKraj(&l, nullptr) == nullptr);
+    PROVERI_JEDNAKO(0, Lista_Broj(&l));
+    PROVERI(Lista_Prvi(&l) == nullptr);
+
+    const uint32_t v = 7;
+    ListaCvor* cvor = Lista_DodajNaKraj(&l, &v);
+    PROVERI(cvor != nullptr);
+    PROVERI(Lista_DodajNaKraj(&l, nullptr) == nullptr);
+    PROVERI_JEDNAKO(1, Lista_Broj(&l));
+    PROVERI(Lista_Poslednji(&l) == cvor);
+    Lista_Oslobodi(&l);
+}
+
 /// Elementi se uzimaju sa početka redom kojim su dodati.
 TEST(Lista_Fifo)
 {

@@ -8,7 +8,7 @@ su u dokumentu PODELA_RADA.
 | Folder | Vrsta | Sadržaj |
 |-|-|-|
 | `Common/` | statička biblioteka | zajednički tipovi i konstante, konfiguracija, strukture podataka (kružni bafer, red, ...), T_tajmer (K9) |
-| `Network/` | statička biblioteka | protokol (serijalizacija poruka), soketi i buđenje (K6), T_accept i T_io (K7), T_send (K8), T_roditelj i životni ciklus čvora (K9) |
+| `Network/` | statička biblioteka | protokol (serijalizacija poruka), soketi i buđenje (K6), T_accept i T_io (K7), T_send (K8), T_roditelj i životni ciklus čvora (K9), nit uređaja i izveštaj Potrošača (K10) |
 | `Agregator/` | program | isti `.exe` za koren, region i podregion |
 | `Izvor/` | program | Data destination, priključen na koren |
 | `Potrosac/` | program | simulator uređaja (Data source) |
@@ -33,6 +33,28 @@ Primer sa dva agregatora na jednom računaru (koren nema Izvor, pa samo pokušav
 ```
 Agregator.exe --id 1 --port 6001 --budzet 100 --roditelj 127.0.0.1:6000
 Agregator.exe --id 2 --port 6002 --budzet 50 --roditelj 127.0.0.1:6001
+```
+
+## Pokretanje Potrošača
+
+```
+Potrosac.exe --agregator IP:PORT [--agregator2 IP:PORT] --prvi-id N [--uredjaja N] [--zahteva N]
+             [--snaga KWmin-KWmax] [--zadrzavanje-ms N] [--rok-ms N] [--spor] [--spor-ms N]
+             [--krugova N] [--pauza] [--csv PUTANJA]
+```
+
+Svaki uređaj je jedna nit (`Network/uredjaj.h`). Uređaji se prvo registruju, pa svi istovremeno
+počinju da šalju zahteve. Uređaj čeka odgovor najviše rok + 300 ms, odobrenu snagu drži
+`--zadrzavanje-ms`, pa je vraća sa RELEASE. Na REVOKE ili prekid veze odmah prestaje da je
+koristi. Sve vreme čita poruke, osim u režimu `--spor`. Na kraju ispisuje ishode, gubitke,
+duplikate i kašnjenje (p50, p95, p99, max), a uz `--csv` upisuje jedan red po zahtevu. Opcije su
+opisane u `Potrosac.exe` bez argumenata.
+
+Primer za stress test 1 (100 uređaja po 100 zahteva) i snimak UMDH posle svakog kruga:
+
+```
+Potrosac.exe --agregator 127.0.0.1:6002 --prvi-id 1000 --uredjaja 100 --zahteva 100 --snaga 1-20 --csv t1.csv
+Potrosac.exe --agregator 127.0.0.1:6002 --prvi-id 1000 --uredjaja 100 --zahteva 100 --krugova 3 --pauza
 ```
 
 ## Build

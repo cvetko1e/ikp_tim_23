@@ -277,6 +277,8 @@ bool Konfig_Potrosac(int argc, char** argv, KonfigPotrosaca* k, char* greska, si
     k->snaga_max = 10000;
     k->zadrzavanje_ms = 100;
     k->rok_ms = Konst::ROK_UREDJAJA_MS;
+    k->spor_ms = 10000;
+    k->krugova = 1;
     bool ima_agregator = false, ima_prvi_id = false;
 
     for (int i = 1; i < argc; ++i) {
@@ -289,6 +291,13 @@ bool Konfig_Potrosac(int argc, char** argv, KonfigPotrosaca* k, char* greska, si
                 return false;
             }
             ima_agregator = true;
+        } else if (strcmp(opcija, "--agregator2") == 0) {
+            if ((v = UzmiVrednost(argc, argv, &i, greska, kap)) == nullptr) return false;
+            if (!Konfig_ParsirajAdresu(v, &k->agregator2)) {
+                PostaviGresku(greska, kap, "neispravan --agregator2 (IP:PORT)", v);
+                return false;
+            }
+            k->ima_agregator2 = true;
         } else if (strcmp(opcija, "--prvi-id") == 0) {
             if ((v = UzmiVrednost(argc, argv, &i, greska, kap)) == nullptr) return false;
             if (!Konfig_ParsirajBroj(v, Konst::ID_UREDJAJA_MIN, 0xFFFFFFFFu, &k->prvi_id)) {
@@ -328,6 +337,20 @@ bool Konfig_Potrosac(int argc, char** argv, KonfigPotrosaca* k, char* greska, si
             }
         } else if (strcmp(opcija, "--spor") == 0) {
             k->spor_klijent = true;
+        } else if (strcmp(opcija, "--spor-ms") == 0) {
+            if ((v = UzmiVrednost(argc, argv, &i, greska, kap)) == nullptr) return false;
+            if (!Konfig_ParsirajBroj(v, 1, 600000, &k->spor_ms)) {
+                PostaviGresku(greska, kap, "--spor-ms mora biti od 1 do 600000", v);
+                return false;
+            }
+        } else if (strcmp(opcija, "--krugova") == 0) {
+            if ((v = UzmiVrednost(argc, argv, &i, greska, kap)) == nullptr) return false;
+            if (!Konfig_ParsirajBroj(v, 1, 1000, &k->krugova)) {
+                PostaviGresku(greska, kap, "--krugova mora biti od 1 do 1000", v);
+                return false;
+            }
+        } else if (strcmp(opcija, "--pauza") == 0) {
+            k->pauza = true;
         } else if (strcmp(opcija, "--csv") == 0) {
             if ((v = UzmiVrednost(argc, argv, &i, greska, kap)) == nullptr) return false;
             const size_t duzina = strlen(v);
@@ -367,8 +390,19 @@ const char* Konfig_Uputstvo(const char* program)
                "  --ukupno        ukupna snaga koju Izvor odobrava korenu, u kW\n"
                "  --kasnjenje-ms  vestacko kasnjenje odgovora za test rokova (podrazumevano 0)\n";
     }
-    return "Potrosac.exe --agregator IP:PORT --prvi-id N [--uredjaja N] [--zahteva N]\n"
-           "             [--snaga KWmin-KWmax] [--zadrzavanje-ms N] [--rok-ms N] [--spor] [--csv PUTANJA]\n"
-           "  --prvi-id   ID prvog uredjaja (>= 1000); grane stabla koriste nepreklapajuce opsege\n"
-           "  --snaga     trazena snaga po zahtevu u kW, podrazumevano 1-10\n";
+    return "Potrosac.exe --agregator IP:PORT [--agregator2 IP:PORT] --prvi-id N [--uredjaja N]\n"
+           "             [--zahteva N] [--snaga KWmin-KWmax] [--zadrzavanje-ms N] [--rok-ms N]\n"
+           "             [--spor] [--spor-ms N] [--krugova N] [--pauza] [--csv PUTANJA]\n"
+           "  --agregator2      druga grana: prva polovina uredjaja ide na --agregator, ostali ovde\n"
+           "  --prvi-id         ID prvog uredjaja (>= 1000); ostali su uzastopni\n"
+           "  --uredjaja        broj uredjaja (niti), podrazumevano 1\n"
+           "  --zahteva         zahteva po uredjaju, podrazumevano 1\n"
+           "  --snaga           trazena snaga po zahtevu u kW, podrazumevano 1-10\n"
+           "  --zadrzavanje-ms  koliko uredjaj drzi odobrenu snagu, podrazumevano 100\n"
+           "  --rok-ms          rok u POWER_REQ, podrazumevano 5000 (uredjaj ceka rok + 300 ms)\n"
+           "  --spor            spor klijent: posle prvog zahteva salje ostale i ne cita odgovore\n"
+           "  --spor-ms         koliko spor klijent ne cita, podrazumevano 10000\n"
+           "  --krugova         koliko puta se test ponavlja u istom procesu, podrazumevano 1\n"
+           "  --pauza           posle svakog kruga ceka Enter (snimak UMDH)\n"
+           "  --csv             jedan red po zahtevu (krug, uredjaj, req_id, ishod, vremena)\n";
 }

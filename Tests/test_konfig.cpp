@@ -195,6 +195,48 @@ TEST(Konfig_Potrosac)
     }
 }
 
+TEST(Konfig_PotrosacOpcijeK10)
+{
+    KonfigPotrosaca k;
+    char greska[200] = "";
+    {
+        ARGV(A("Potrosac.exe"), A("--agregator"), A("127.0.0.1:5004"), A("--prvi-id"), A("1000"));
+        PROVERI(Konfig_Potrosac(argc, argv, &k, greska, sizeof(greska)));
+        PROVERI(!k.ima_agregator2);
+        PROVERI_JEDNAKO(10000, k.spor_ms);
+        PROVERI_JEDNAKO(1, k.krugova);
+        PROVERI(!k.pauza);
+    }
+    {
+        ARGV(A("Potrosac.exe"), A("--agregator"), A("127.0.0.1:5004"), A("--agregator2"),
+             A("127.0.0.1:5007"), A("--prvi-id"), A("1000"), A("--spor"), A("--spor-ms"), A("7000"),
+             A("--krugova"), A("3"), A("--pauza"));
+        PROVERI(Konfig_Potrosac(argc, argv, &k, greska, sizeof(greska)));
+        PROVERI(k.ima_agregator2);
+        PROVERI_JEDNAKO(5007, k.agregator2.port);
+        PROVERI(strcmp(k.agregator2.ip, "127.0.0.1") == 0);
+        PROVERI(k.spor_klijent);
+        PROVERI_JEDNAKO(7000, k.spor_ms);
+        PROVERI_JEDNAKO(3, k.krugova);
+        PROVERI(k.pauza);
+    }
+    {
+        ARGV(A("Potrosac.exe"), A("--agregator"), A("127.0.0.1:5004"), A("--prvi-id"), A("1000"),
+             A("--agregator2"), A("127.0.0.1"));
+        PROVERI(!Konfig_Potrosac(argc, argv, &k, greska, sizeof(greska)));
+    }
+    {
+        ARGV(A("Potrosac.exe"), A("--agregator"), A("127.0.0.1:5004"), A("--prvi-id"), A("1000"),
+             A("--krugova"), A("0"));
+        PROVERI(!Konfig_Potrosac(argc, argv, &k, greska, sizeof(greska)));
+    }
+    {
+        ARGV(A("Potrosac.exe"), A("--agregator"), A("127.0.0.1:5004"), A("--prvi-id"), A("1000"),
+             A("--spor-ms"), A("0"));
+        PROVERI(!Konfig_Potrosac(argc, argv, &k, greska, sizeof(greska)));
+    }
+}
+
 TEST(Konfig_OpcijaNijeVrednost)
 {
     // "--csv --spor": --spor je sledeća opcija, a ne putanja za --csv.

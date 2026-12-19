@@ -44,6 +44,8 @@
     <ClInclude Include="roditelj.h" />
     <ClInclude Include="privremena_obrada.h" />
     <ClInclude Include="soketi.h" />
+    <ClInclude Include="uredjaj.h" />
+    <ClInclude Include="izvestaj.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="mreza.cpp" />
@@ -55,6 +57,8 @@
     <ClCompile Include="roditelj.cpp" />
     <ClCompile Include="privremena_obrada.cpp" />
     <ClCompile Include="soketi.cpp" />
+    <ClCompile Include="uredjaj.cpp" />
+    <ClCompile Include="izvestaj.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Common\Common.vcxproj">

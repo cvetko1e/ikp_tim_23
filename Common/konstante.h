@@ -12,6 +12,7 @@ namespace Konst {
 // Vreme (ms)
 constexpr uint32_t TICK_MS              = 100;    ///< perioda T_tajmer-a
 constexpr uint32_t STATUS_SVAKIH_TICK   = 10;     ///< STATUS jednom u sekundi
+constexpr uint32_t STATUS_ZASTAREO_MS   = 3000;   ///< čvor bez STATUS-a duže od ovoga je nedostupan (ispis u Izvoru)
 constexpr uint32_t MARGINA_MS           = 300;    ///< skraćenje roka po nivou stabla
 constexpr uint32_t ROK_UREDJAJA_MS      = 5000;   ///< rok_ms koji šalje uređaj
 constexpr uint32_t CEKANJE_UREDJAJA_MS  = ROK_UREDJAJA_MS + MARGINA_MS;  ///< koliko uređaj čeka odgovor

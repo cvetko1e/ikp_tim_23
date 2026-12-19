@@ -235,7 +235,7 @@ Pravilo je **fail-safe**: čvor ili uređaj koji nema vezu ka svom roditelju nem
 
 `H = 0` je neophodno: roditelj je takođe video prekid i snagu ovog čvora će posle karantina dati drugima. Kada bi čvor nastavio da koristi svoj H, zbir u delu mreže roditelja mogao bi da pređe B roditelja.
 
-**Zašto čvor čeka pre ponovnog povezivanja.** Čvor je postavio `U = 0`, a uređaji dublje u podstablu možda još nisu primili REVOKE. Kada bi se odmah povezao i dobio novu snagu, mogao bi da je dodeli drugima dok je stari korisnici još troše, pa bi zbir u njegovom delu mreže mogao da pređe B. Sopstvena invarijanta to ne bi pokazala, jer je U već 0. Za vreme čekanja je `H = 0`, pa čvor ništa ne odobrava, a nove zahteve odbija (BEZ_RODITELJA). Zato sme odmah da obriše i red karantina: svaki iznos u njemu upisan je pre prekida, pa je do ponovnog povezivanja prošlo bar 2 s. Važi ista pretpostavka kao za karantin (vidi Ograničenje).
+**Zašto čvor čeka pre ponovnog povezivanja.** Čvor je postavio `U = 0`, a uređaji dublje u podstablu možda još nisu primili REVOKE. Kada bi se odmah povezao i dobio novu snagu, mogao bi da je dodeli drugima dok je stari korisnici još troše, pa bi zbir u njegovom delu mreže mogao da pređe B. Sopstvena invarijanta to ne bi pokazala, jer je U već 0. Za vreme čekanja je `H = 0`, pa čvor ništa ne odobrava, a nove zahteve odbija (BEZ_RODITELJA). Zato sme odmah da obriše i red karantina: svaki iznos u njemu upisan je pre prekida, pa je do ponovnog povezivanja prošlo bar 2 s. Važe iste pretpostavke kao za karantin (vidi Ograničenje).
 
 **Ponovno povezivanje:** Pri startu odmah, a posle prekida na signal od T_obrada, T_roditelj pokušava `connect()` svake 1 s, sve dok ne uspe ili dok se program ne gasi. Kada uspe, stavlja REGISTER u izlazni red i predaje soket niti T_io (red novih soketa + buđenje). T_io stavlja PARENT_UP u ulazni red pre nego što počne da čita tu vezu, pa T_obrada uvek vidi PARENT_UP pre prve poruke sa nje. Pošto je REGISTER u izlaznom redu pre predaje soketa, roditelj uvek prvo vidi REGISTER.
 
@@ -260,9 +260,16 @@ Podređeni agregator na REVOKE radi korake 1–3 i vezu više ne smatra aktivnom
 
 Karantin postoji zato što poništavanje niz podstablo traje (otkrivanje prekida pa po jedan nivo za REVOKE). Dok traje, uređaji ispod još misle da imaju snagu, pa roditelj tu snagu ne sme odmah da da drugima. 2 s je mnogo duže od toga i za desetak nivoa.
 
-**Ograničenje.** Roditelj nema potvrdu da je celo podstablo prestalo da koristi snagu, jer takva poruka ne postoji u protokolu. Pravilo zato važi uz pretpostavku da se opoziv spusti do uređaja za manje od 2 s. Ako neki čvor ili uređaj kasni duže (npr. zamrznut proces), moguće je kratko preklapanje odobrenja. To se meri u testu i navodi u dokumentaciji. Ograničeno trajanje odobrenja, koje bi uklonilo ovu pretpostavku, je potencijalno unapređenje.
+**Ograničenje.** Roditelj nema potvrdu da je celo podstablo prestalo da koristi snagu, jer takva poruka ne postoji u protokolu. Pravilo zato važi dok se opoziv spusti do uređaja za manje od 2 s, a to počiva na dve pretpostavke:
 
-Isto pravilo važi za prekid veze sa uređajem i za Izvor kada pukne veza sa korenom. T_prijem u Izvoru posle prekida ponovo čeka `accept()`.
+1. **Prekid veze se otkriva odmah na obe strane.** To važi kada se proces ugasi ili padne, jer tada Windows zatvara njegove sokete. Ne mora da važi kada nestane mreža ili se računar ugasi. Opasno je samo kada dete prekid primeti kasnije od roditelja, jer dotle koristi snagu koju je roditelj već oslobodio.
+2. **Uređaji i podređeni agregatori redovno čitaju svoje poruke.** REVOKE za klijenta koji ne čita (npr. zamrznut proces) čeka u izlaznom baferu, a takav klijent se odvaja tek posle 5 s (vidi Slanje bez blokiranja), dakle posle isteka karantina. Duži karantin to ne bi rešio, jer klijent ne vidi REVOKE dok ponovo ne počne da čita.
+
+Ako neka od njih ne važi, moguće je privremeno preklapanje odobrenja. To se meri u testu i navodi u dokumentaciji. Ograničeno trajanje odobrenja, posle kog uređaj sam prestaje da koristi snagu, je potencijalno unapređenje.
+
+**Zašto se ne čeka potvrda deteta.** Posle pada deteta potvrda nikad ne bi stigla, pa bi njegova snaga ostala trajno zauzeta. Bila bi potrebna i nova poruka u protokolu.
+
+Isto pravilo karantina važi za prekid veze sa uređajem i za Izvor kada pukne veza sa korenom. T_prijem u Izvoru posle prekida ponovo čeka `accept()`.
 
 ## Strukture podataka
 
@@ -327,8 +334,8 @@ Curenje memorije i handle-ova proverava se alatom UMDH (snimak pre i posle stres
 ## Testiranje
 
 - **Mali broj zahteva:** odobrenje iz lokalnog H, zahtev koji ide do roditelja, odbijanje kada je `U + r > B`, RELEASE, vraćanje viška, timeout kad roditelj ne odgovara, prekid veze uređaja bez RELEASE.
-- **Prekidi i rokovi:** gašenje regiona usred rada (uređaji ispod dobijaju REVOKE, koren oslobađa snagu tek posle karantina, B se nijednom ne pređe, region se ponovo poveže); prekid veze region – koren dok podregion drži ceo budžet regiona (zbir se računa iz evidencije uređaja, jer se U regiona vraća na 0, i ne sme preći B regiona); rok po dubini (stablo sa 4 nivoa i Izvor koji namerno kasni sa odgovorom: odbijanje stiže na svaki nivo pre nego što taj nivo odustane); spor klijent (simulator koji prestane da čita: ostali dobijaju odgovore normalno, a spor klijent se posle 5 s odvaja).
-- **Stress test 1:** ~10.000 zahteva iz 100 uređaja istovremeno (sve niti uređaja kreću na isti event). Prolazi ako invarijanta nijednom nije narušena (provera posle svake operacije u T_obrada), ako je broj odobrenih plus odbijenih jednak broju poslatih zahteva i ako je na kraju U = 0 na svim čvorovima.
+- **Prekidi i rokovi:** gašenje regiona usred rada (uređaji ispod dobijaju REVOKE, koren oslobađa snagu tek posle karantina, B se nijednom ne pređe, region se ponovo poveže); prekid veze region – koren dok podregion drži ceo budžet regiona (zbir se računa iz evidencije uređaja, jer se U regiona vraća na 0, i ne sme preći B regiona); rok po dubini (stablo sa 4 nivoa i Izvor koji namerno kasni sa odgovorom: odbijanje stiže na svaki nivo pre nego što taj nivo odustane); spor klijent (simulator koji prestane da čita: ostali dobijaju odgovore normalno, a spor klijent se posle 5 s odvaja; zbir iz evidencije uređaja se ovde ne proverava, jer klijent koji ne čita ne ispunjava pretpostavku karantina).
+- **Stress test 1:** ~10.000 zahteva iz 100 uređaja istovremeno (sve niti uređaja kreću na isti event). Prolazi ako invarijanta nijednom nije narušena (provera posle svake operacije u T_obrada), ako je broj odobrenih plus odbijenih jednak broju poslatih zahteva i ako na kraju, kada uređaji vrate svu snagu i obrada se smiri, na svakom čvoru važi R = W = 0, a U je jednako zbiru H njegovih podređenih agregatora. Zato je U = 0 na čvorovima bez podređenih agregatora, a H može da ostane kao rezerva (prag viška).
 - **Stress test 2:** vreme odobravanja kada zahtev mora do korena. Odvojeno se mere dva slučaja:
   - **odobrava koren:** koren pre merenja ima rezervu dovoljnu za sve istovremene zahteve i prag viška 100% (`--prag-viska 100`), pa je ne vraća Izvoru. Rezerva se pravi tako što uređaji pre merenja zatraže i otpuste snagu. Niži nivoi nemaju rezervu i prag im je 0;
   - **odobrava Izvor:** ni koren nema rezervu, a prag je 0 na svim nivoima, pa zahtev prolazi kroz koren do Izvora.
@@ -367,7 +374,7 @@ Curenje memorije i handle-ova proverava se alatom UMDH (snimak pre i posle stres
 | # | Tema | Pravilo | Odeljak |
 | --- | --- | --- | --- |
 | 1 | poruke koje se mimoiđu sa REVOKE | REVOKE podređenom agregatoru prati PREKINI; dete se ponovo prijavljuje, a poruke stare veze se odbacuju | Prekid veze |
-| 2 | karantin | snaga se oslobađa automatski posle 2 s; pretpostavka i ograničenje su navedeni | Prekid veze |
+| 2 | karantin | snaga se oslobađa automatski posle 2 s; pretpostavke i ograničenje su navedeni | Prekid veze |
 | 3 | početak rada sa roditeljem | veza je aktivna tek posle uspešnog REGISTER_ACK | Prekid veze |
 | 4 | ko šalje PARENT_UP | T_io, pre čitanja nove veze | Prekid veze |
 | 5 | dupli ID | roditelj prekida novu vezu sa PREKINI; dete pokušava ponovo posle 2 s | Format poruka, Prekid veze |

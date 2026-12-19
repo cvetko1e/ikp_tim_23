@@ -39,6 +39,7 @@
     <ClInclude Include="karantin.h" />
     <ClInclude Include="lista.h" />
     <ClInclude Include="tipovi.h" />
+    <ClInclude Include="stablo.h" />
     <ClInclude Include="konstante.h" />
     <ClInclude Include="hashmap.h" />
     <ClInclude Include="konfig.h" />
@@ -52,6 +53,7 @@
     <ClCompile Include="karantin.cpp" />
     <ClCompile Include="lista.cpp" />
     <ClCompile Include="kruzni_bafer.cpp" />
+    <ClCompile Include="stablo.cpp" />
     <ClCompile Include="red.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

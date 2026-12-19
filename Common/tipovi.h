@@ -28,7 +28,10 @@ enum class TipPoruke : uint16_t {
     PARENT_DOWN  = 102,  ///< T_io: pukla veza ka roditelju
     PARENT_UP    = 103,  ///< T_roditelj: nova veza ka roditelju, čeka REGISTER_ACK
     SHUTDOWN     = 104,  ///< poslednja poruka ulaznog reda pri gašenju
-    ZATVORI      = 105   ///< T_obrada -> T_send: zatvori soket posle čišćenja stanja
+    ZATVORI      = 105,  ///< T_obrada -> T_send: odbaci neposlato i zatvori soket posle čišćenja stanja
+    PREKINI      = 106   ///< T_obrada -> T_send: pošalji ono što je već u redu za vezu, pa je
+                         ///< prekini (shutdown) dok je T_io još čita; npr. odbijen dupli ID
+                         ///< (PODELA 5.1, tačka 3). Zatim stiže DISCONNECT, pa ZATVORI.
 };
 
 /// Kod razloga u POWER_RESP i REVOKE.

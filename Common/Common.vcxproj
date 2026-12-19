@@ -38,12 +38,14 @@
     <ClInclude Include="platforma.h" />
     <ClInclude Include="tipovi.h" />
     <ClInclude Include="konstante.h" />
+    <ClInclude Include="hashmap.h" />
     <ClInclude Include="konfig.h" />
     <ClInclude Include="kruzni_bafer.h" />
     <ClInclude Include="red.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="tipovi.cpp" />
+    <ClCompile Include="hashmap.cpp" />
     <ClCompile Include="konfig.cpp" />
     <ClCompile Include="kruzni_bafer.cpp" />
     <ClCompile Include="red.cpp" />

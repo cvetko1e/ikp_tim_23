@@ -41,6 +41,8 @@
     <ClInclude Include="tipovi.h" />
     <ClInclude Include="konstante.h" />
     <ClInclude Include="hashmap.h" />
+    <ClInclude Include="obrada.h" />
+    <ClInclude Include="trag.h" />
     <ClInclude Include="konfig.h" />
     <ClInclude Include="kruzni_bafer.h" />
     <ClInclude Include="red.h" />
@@ -48,6 +50,8 @@
   <ItemGroup>
     <ClCompile Include="tipovi.cpp" />
     <ClCompile Include="hashmap.cpp" />
+    <ClCompile Include="obrada.cpp" />
+    <ClCompile Include="trag.cpp" />
     <ClCompile Include="konfig.cpp" />
     <ClCompile Include="karantin.cpp" />
     <ClCompile Include="lista.cpp" />

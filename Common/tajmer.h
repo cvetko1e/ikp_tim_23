@@ -26,7 +26,10 @@ struct Tajmer {
     HANDLE          stop;     ///< event sa ručnim resetovanjem
     bool            pokrenut;
     volatile LONG64 poslato;  ///< TICK-ova uspešno stavljenih u red
-    volatile LONG64 propusteno;  ///< TICK-ova preskočenih zbog kašnjenja ili neuspelog upisa
+    /// TICK-ova preskočenih zbog kašnjenja ili neuspelog upisa. GetTickCount64 napreduje u
+    /// koracima od oko 16 ms, pa kod periode ispod oko 40 ms brojač povremeno prijavi propušten
+    /// termin i bez stvarnog kašnjenja. Za periodu od 100 ms to se ne dešava.
+    volatile LONG64 propusteno;
 };
 
 /// Pokreće T_tajmer. Prvi TICK ide posle jedne periode. Vraća false ako je `ulaz` nullptr,

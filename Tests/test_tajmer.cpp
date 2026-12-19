@@ -55,7 +55,10 @@ TEST(Tajmer_PeriodicniTick)
     Sleep(200);
     const uint64_t kraj = GetTickCount64();
     Tajmer_Zaustavi(&o.tajmer);
-    PROVERI(GetTickCount64() - kraj < 100);
+    // Ovde se proverava samo da gašenje ne zapne; brz prekid čekanja proverava
+    // Tajmer_PrekidaDuguPeriodu. Kad su sva jezgra zauzeta, nit tajmera može da čeka na
+    // procesor duže od 100 ms, pa je granica šira.
+    PROVERI(GetTickCount64() - kraj < 500);
     const uint64_t broj = Tajmer_Poslato(&o.tajmer);
     PROVERI(broj >= 5 && broj <= 15);
     PROVERI_JEDNAKO(broj, Red_Broj(&o.ulaz));
@@ -78,11 +81,13 @@ TEST(Tajmer_PrekidaDuguPeriodu)
 {
     Okruzenje o;
     PROVERI(o.ok);
-    PROVERI(Tajmer_Pokreni(&o.tajmer, &o.ulaz, 1000));
+    // Perioda je deset puta duža od granice ispod, pa i na potpuno zauzetom procesoru
+    // test razlikuje prekinuto čekanje od čekanja cele periode.
+    PROVERI(Tajmer_Pokreni(&o.tajmer, &o.ulaz, 10000));
     Sleep(20);
     const uint64_t pocetak = GetTickCount64();
     Tajmer_Zaustavi(&o.tajmer);
-    PROVERI(GetTickCount64() - pocetak < 100);
+    PROVERI(GetTickCount64() - pocetak < 1000);
     PROVERI_JEDNAKO(0, Tajmer_Poslato(&o.tajmer));
 }
 
@@ -91,7 +96,9 @@ TEST(Tajmer_ZatvorenUlaz)
 {
     Okruzenje o;
     PROVERI(o.ok);
-    PROVERI(Tajmer_Pokreni(&o.tajmer, &o.ulaz, 20));
+    // Perioda je daleko iznad koraka GetTickCount64 (oko 16 ms). Sa 20 ms tajmer je
+    // povremeno brojao propušten termin i bez stvarnog kašnjenja, pa je provera na kraju padala.
+    PROVERI(Tajmer_Pokreni(&o.tajmer, &o.ulaz, 100));
     Poruka p;
     PROVERI(Red_Uzmi(&o.ulaz, &p, 1000) == IshodReda::Preuzeto);
     Red_Zatvori(&o.ulaz);

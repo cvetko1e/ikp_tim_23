@@ -36,6 +36,7 @@
   </ImportGroup>
   <ItemGroup>
     <ClInclude Include="test_okvir.h" />
+    <ClInclude Include="obrada_pomoc.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp" />
@@ -45,6 +46,7 @@
     <ClCompile Include="test_karantin.cpp" />
     <ClCompile Include="test_lista.cpp" />
     <ClCompile Include="test_obrada.cpp" />
+    <ClCompile Include="test_prekidi.cpp" />
     <ClCompile Include="test_protokol.cpp" />
     <ClCompile Include="test_kruzni_bafer.cpp" />
     <ClCompile Include="test_red.cpp" />

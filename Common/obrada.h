@@ -1,25 +1,27 @@
 #pragma once
 /**
  * @file obrada.h
- * Pravila budžeta jednog agregatora (A4): registracija, zahtevi za snagu, upiti ka roditelju,
- * vraćanje snage i STATUS. Izvor: DIZAJN.md (Stanje agregatora i invarijanta, Obrada zahteva) i
- * PODELA_RADA 5.1 i 5.2.
+ * Pravila budžeta jednog agregatora (A4, A5): registracija, zahtevi za snagu, upiti ka
+ * roditelju, vraćanje snage, STATUS, rokovi, prekidi veza i gašenje. Izvor: DIZAJN.md (Stanje
+ * agregatora i invarijanta, Obrada zahteva, Rokovi po dubini stabla, Prekid veze) i PODELA_RADA
+ * 5.1–5.5.
  *
  * Obrada ne zna za niti, sokete ni sat. Prima jedan događaj i tekuće vreme, menja stanje i
  * stavlja poruke u izlazni red. Zato se sva pravila testiraju bez mreže. Stanje koristi samo nit
- * T_obrada, pa mu ne treba zaključavanje:
- *
- *     while (Red_Uzmi(ulaz, &p, INFINITE) == IshodReda::Preuzeto) {
- *         Obrada_Obradi(&obrada, &p, GetTickCount64(), izlaz);
- *     }
+ * T_obrada, pa mu ne treba zaključavanje. Telo te niti je Obrada_Petlja.
  *
  * Oznake su iz dizajna: B budžet, H odobrio roditelj, U odobreno klijentima (i u karantinu),
  * R traženo od roditelja, W zbir liste čekanja. Posle svakog događaja mora da važi
  * U <= H, H + R <= B i U + W <= H + R.
  *
- * A4 obrađuje REGISTER, REGISTER_ACK, POWER_REQ, POWER_RESP, RELEASE, STATUS, PARENT_UP i TICK
- * (samo STATUS). Istek rokova na TICK, DISCONNECT, PARENT_DOWN, REVOKE, karantin i SHUTDOWN
- * dolaze u A5, a do tada se ti događaji zanemaruju.
+ * Prekidi:
+ * - DISCONNECT: zahtevi i odobrenja klijenta se brišu, a njegova snaga ostaje u U još 2 s.
+ * - Gubitak roditelja (PARENT_DOWN ili REVOKE): sve dodele se poništavaju, H = U = R = W = 0, a
+ *   klijenti dobijaju REVOKE. Podređenom agregatoru se i prekida veza, jer bi se sa REVOKE mogle
+ *   mimoići poruke koje je već poslao.
+ * - Ponovno povezivanje se traži tek 2 s posle PARENT_DOWN, da stari korisnici u podstablu
+ *   prestanu da troše pre novih odobrenja.
+ * - Za svaki DISCONNECT i PARENT_DOWN šalje se tačno jedan ZATVORI.
  */
 
 #include "hashmap.h"
@@ -60,7 +62,8 @@ struct ZahtevKlijenta {
 /// Vrednost u HM3: upit naviše koji čeka odgovor roditelja.
 struct UpitNavise {
     SnagaW   trazeno;
-    uint64_t rok_ms;  ///< rok zahteva zbog kog je upit poslat (istek obrađuje A5)
+    uint64_t rok_ms;   ///< rok zahteva zbog kog je upit poslat
+    bool     istekao;  ///< više nije u R; zapis čeka samo da prepozna zakasneli odgovor
 };
 
 /// Brojači za ispis i testove.
@@ -68,6 +71,7 @@ struct ObradaBrojaci {
     uint64_t odobreno;                ///< zahteva
     uint64_t odbijeno;                ///< zahteva
     uint64_t upita;                   ///< poslatih POWER_REQ naviše
+    uint64_t isteklih_upita;          ///< upita na koje roditelj nije odgovorio do roka
     uint64_t gresaka_protokola;       ///< poruke koje pravila sadržaja ne dozvoljavaju
     uint64_t odbijenih_registracija;  ///< roditelj je odgovorio DUPLI_ID
     uint64_t prekrsaja;               ///< događaji posle kojih invarijante nisu važile; mora biti 0
@@ -83,11 +87,15 @@ struct Obrada {
     HashMap            odobrenja;   ///< HM2: (broj veze, req_id) → SnagaW; samo za uređaje
     HashMap            upiti;       ///< HM3: up_req_id → UpitNavise
     Lista              cekanje;     ///< ZahtevKlijenta, od najstarijeg
-    Karantin           karantin;    ///< snaga prekinutih veza, uračunata u U (puni ga A5)
+    Karantin           karantin;    ///< snaga prekinutih veza, uračunata u U
     IdVeze             roditelj;
     StanjeRegistracije stanje_roditelja;
     uint32_t           parent_id;          ///< iz REGISTER_ACK; važi dok je veza AKTIVNA
     uint32_t           poslednji_up_req_id;  ///< ne vraća se na 0 ni posle ponovnog povezivanja
+    IdVeze             stara_veza;           ///< prekinuta veza ka roditelju
+    uint64_t           povezi_od_ms;         ///< od tada sme ponovno povezivanje
+    bool               ceka_povezivanje;     ///< teče 2 s posle PARENT_DOWN
+    bool               povezi_se;            ///< 2 s je prošlo, a signal još nije preuzet
     uint32_t           br_uredjaja;
     uint32_t           br_dece;
     uint32_t           tickova;            ///< od poslednjeg STATUS-a
@@ -107,6 +115,17 @@ void Obrada_Oslobodi(Obrada* o);
 /// verziji posle svakog događaja, u Release samo na TICK. Prekršaj se broji, a u Debug verziji
 /// prekida program (assert).
 void Obrada_Obradi(Obrada* o, const Poruka* ulaz, uint64_t sada_ms, Red* izlaz);
+
+/// Da li treba ponovo otvoriti vezu ka roditelju. Vraća true tačno jednom po prekidu i u `stara`
+/// upisuje prekinutu vezu. Zove se posle svakog događaja.
+bool Obrada_PreuzmiPovezivanje(Obrada* o, IdVeze* stara);
+
+/// Signal niti T_roditelj (u Agregatoru poziva Roditelj_PonovoPovezi).
+typedef void (*PonovnoPovezivanje)(void* kontekst, const IdVeze* stara);
+
+/// Telo niti T_obrada: obrađuje događaje iz `ulaz` do SHUTDOWN-a, zatim zatvara `izlaz`, da T_send
+/// posle poslednje poruke može da završi. Stanje `o` posle toga ostaje za čitanje.
+void Obrada_Petlja(Obrada* o, Red* ulaz, Red* izlaz, PonovnoPovezivanje povezi, void* kontekst);
 
 /// Da li važe sve invarijante i da li se U, W i R slažu sa HM1, HM2, karantinom, listom čekanja i
 /// HM3. Ne menja stanje.

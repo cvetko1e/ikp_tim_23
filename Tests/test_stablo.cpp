@@ -103,6 +103,8 @@ TEST(Stablo_DetePreRoditelja)
     PROVERI(Deca(&s, 3, dete, 1));
     PROVERI(!Stablo_Nadji(&s, 3)->ima_status);
     PROVERI(!StabloCvor_Dostupan(Stablo_Nadji(&s, 3), T0));
+    // Vreme manje od 3 s: čvor bez STATUS-a je nedostupan i odmah posle paljenja računara.
+    PROVERI(!StabloCvor_Dostupan(Stablo_Nadji(&s, 3), 1000));
 
     PROVERI(Azuriraj(&s, 3, 1, T0));
     PROVERI(Azuriraj(&s, 2, 1, T0));

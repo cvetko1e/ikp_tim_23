@@ -36,6 +36,8 @@
   </ImportGroup>
   <ItemGroup>
     <ClInclude Include="platforma.h" />
+    <ClInclude Include="karantin.h" />
+    <ClInclude Include="lista.h" />
     <ClInclude Include="tipovi.h" />
     <ClInclude Include="konstante.h" />
     <ClInclude Include="hashmap.h" />
@@ -47,6 +49,8 @@
     <ClCompile Include="tipovi.cpp" />
     <ClCompile Include="hashmap.cpp" />
     <ClCompile Include="konfig.cpp" />
+    <ClCompile Include="karantin.cpp" />
+    <ClCompile Include="lista.cpp" />
     <ClCompile Include="kruzni_bafer.cpp" />
     <ClCompile Include="red.cpp" />
   </ItemGroup>

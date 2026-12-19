@@ -59,6 +59,22 @@ static bool JePredak(const StabloCvor* predak, const StabloCvor* cvor)
     return cvor != nullptr;
 }
 
+/// Vraća čvorove koji su zbog kruga privremeno ispod Izvora na mesto iz njihovog poslednjeg
+/// STATUS-a, čim to više ne pravi krug. Vreme STATUS-a se ne menja.
+static void VratiOdvojene(Stablo* s)
+{
+    StabloCvor* c = s->izvor->prvo_dete;
+    while (c != nullptr) {
+        StabloCvor* sledeci = c->sledeci_brat;
+        StabloCvor* roditelj = c->ima_status ? NadjiCvor(s, c->status.parent_id) : nullptr;
+        if (roditelj != nullptr && roditelj != s->izvor && !JePredak(c, roditelj)) {
+            Odvezi(c);
+            Povezi(roditelj, c);
+        }
+        c = sledeci;
+    }
+}
+
 /// Sledeći čvor pri obilasku u kome roditelj ide pre dece. Menja dubinu. nullptr na kraju.
 static const StabloCvor* Sledeci(const StabloCvor* cvor, uint32_t* dubina)
 {
@@ -138,8 +154,8 @@ bool Stablo_Azuriraj(Stablo* s, const TeloStatus* status, uint64_t sada_ms)
     }
 
     if (cvor->roditelj != roditelj) {
-        // Dva čvora su zamenila mesta, a STATUS novog roditelja sa njegovim novim položajem još
-        // nije stigao. Do tada on ide ispod Izvora, da u stablu ne bi nastao krug.
+        // Čvorovi su zamenili mesta, a nisu još svi javili novi položaj. Novi roditelj do tada ide
+        // ispod Izvora, da u stablu ne bi nastao krug, a na mesto ga vraća VratiOdvojene.
         if (JePredak(cvor, roditelj)) {
             Odvezi(roditelj);
             Povezi(s->izvor, roditelj);
@@ -150,6 +166,7 @@ bool Stablo_Azuriraj(Stablo* s, const TeloStatus* status, uint64_t sada_ms)
     cvor->status = *status;
     cvor->vreme_statusa_ms = sada_ms;
     cvor->ima_status = true;
+    VratiOdvojene(s);
     return true;
 }
 

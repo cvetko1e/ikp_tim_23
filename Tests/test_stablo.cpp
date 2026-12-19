@@ -196,6 +196,45 @@ TEST(Stablo_ZamenaRoditeljaIDeteta)
     Stablo_Oslobodi(&s);
 }
 
+/// Čvor sklonjen zbog kruga vraća se na mesto i kada krug ukloni STATUS nekog drugog čvora.
+TEST(Stablo_OporavakPoslePrivremenogKruga)
+{
+    Stablo s;
+    PROVERI(Stablo_Inicijalizuj(&s));
+    for (uint32_t id = 1; id <= 4; ++id) {
+        PROVERI(Azuriraj(&s, id, id - 1, T0));
+    }
+
+    // Novi raspored je 0 - 1 - 3 - 4 - 2. Posle STATUS-a čvora 2 krug je 2 - 4 - 3 - 2.
+    PROVERI(Azuriraj(&s, 1, 0, T0 + 1000));
+    PROVERI(Azuriraj(&s, 4, 3, T0 + 1000));
+    PROVERI(Azuriraj(&s, 2, 4, T0 + 2000));
+    const uint32_t ispod_izvora[] = {1, 4};
+    const uint32_t jedan[] = {1};
+    const uint32_t dva[] = {2};
+    const uint32_t tri[] = {3};
+    const uint32_t cetiri[] = {4};
+    PROVERI(Deca(&s, 0, ispod_izvora, 2));
+    PROVERI(Deca(&s, 4, dva, 1));
+    PROVERI(Deca(&s, 2, tri, 1));
+
+    PROVERI(Azuriraj(&s, 3, 1, T0 + 2000));
+    PROVERI(Deca(&s, 0, jedan, 1));
+    PROVERI(Deca(&s, 1, tri, 1));
+    PROVERI(Deca(&s, 3, cetiri, 1));
+    PROVERI(Deca(&s, 4, dva, 1));
+    PROVERI(Deca(&s, 2, nullptr, 0));
+    PROVERI(Stablo_Nadji(&s, 4)->vreme_statusa_ms == T0 + 1000);
+
+    // Čvor koji sam pređe ispod Izvora nije odvojen zbog kruga, pa tu i ostaje.
+    PROVERI(Azuriraj(&s, 3, 0, T0 + 3000));
+    const uint32_t jedan_tri[] = {1, 3};
+    PROVERI(Deca(&s, 0, jedan_tri, 2));
+    PROVERI(Deca(&s, 1, nullptr, 0));
+    PROVERI(Deca(&s, 3, cetiri, 1));
+    Stablo_Oslobodi(&s);
+}
+
 /// STATUS Izvora i STATUS čvora koji je sam sebi roditelj ne menjaju stablo.
 TEST(Stablo_NeispravanStatus)
 {

@@ -12,6 +12,10 @@
  * STATUS deteta može da stigne pre STATUS-a roditelja. Tada se za roditelja pravi čvor bez
  * podataka, privremeno ispod Izvora, a na svoje mesto prelazi sa svojim prvim STATUS-om.
  *
+ * Kada čvorovi zamene mesta, njihovi STATUS-i neko vreme mogu da čine krug. Tada je jedan od njih
+ * privremeno ispod Izvora, a na mesto iz svog poslednjeg STATUS-a se vraća čim kruga više nema, ma
+ * čiji STATUS ga je uklonio.
+ *
  * Čvorovi se ne uklanjaju: agregator koji prestane da šalje STATUS ostaje u ispisu sa oznakom
  * NEDOSTUPAN i poslednjim poznatim vrednostima.
  *

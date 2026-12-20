@@ -12,11 +12,37 @@
 
 namespace {
 
-/// Postavlja ga Ctrl+C (ili zatvaranje konzole); glavna nit tada počinje gašenje.
+/// Postavlja ga Ctrl+C (ili zatvaranje konzole); glavna nit tada počinje gašenje. Pravi ga i
+/// zatvara glavna nit.
 HANDLE g_kraj = nullptr;
+
+/// Štiti g_kraj: rukovalac koji je već pokrenut radi i posle svog uklanjanja, pa ne sme da koristi
+/// zatvoren handle.
+SRWLOCK g_brava = SRWLOCK_INIT;
 
 /// 1 kada glavna nit završi Izvor_Zaustavi (za CTRL_CLOSE_EVENT).
 volatile LONG g_ugaseno = 0;
+
+/// Traži kraj rada, ako glavna nit već nije zatvorila g_kraj.
+void ZatraziKraj()
+{
+    AcquireSRWLockExclusive(&g_brava);
+    if (g_kraj != nullptr) {
+        SetEvent(g_kraj);
+    }
+    ReleaseSRWLockExclusive(&g_brava);
+}
+
+/// Zatvara g_kraj. Posle toga ZatraziKraj nema dejstvo.
+void ZatvoriKraj()
+{
+    AcquireSRWLockExclusive(&g_brava);
+    if (g_kraj != nullptr) {
+        CloseHandle(g_kraj);
+        g_kraj = nullptr;
+    }
+    ReleaseSRWLockExclusive(&g_brava);
+}
 
 /// Rukovalac konzolnih signala. Radi u posebnoj niti koju pravi Windows, pa samo postavlja event.
 /// Pri zatvaranju prozora Windows prekida proces čim se rukovalac vrati, pa on tada čeka da glavna
@@ -26,7 +52,7 @@ BOOL WINAPI KonzolniSignal(DWORD signal)
     if (signal != CTRL_C_EVENT && signal != CTRL_BREAK_EVENT && signal != CTRL_CLOSE_EVENT) {
         return FALSE;
     }
-    SetEvent(g_kraj);
+    ZatraziKraj();
     if (signal == CTRL_CLOSE_EVENT) {
         const ULONGLONG rok = GetTickCount64() + 4500;
         while (InterlockedCompareExchange(&g_ugaseno, 0, 0) == 0 && GetTickCount64() < rok) {
@@ -118,8 +144,7 @@ int main(int argc, char** argv)
     } else {
         fprintf(stderr, "Greska: rukovalac za Ctrl+C nije postavljen\n");
     }
-    // g_kraj se namerno ne zatvara: rukovalac koji je baš pokrenut mogao bi da pozove SetEvent nad
-    // zatvorenim handle-om. Proces se odmah završava, pa ga zatvara Windows.
+    ZatvoriKraj();
     Soket_Zavrsi();
     return izlaz;
 }

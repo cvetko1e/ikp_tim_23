@@ -82,6 +82,8 @@ static IzvorIshod ObradiPowerReq(IzvorStanje* s, const Poruka* p, uint64_t sada_
     }
     s->poslednji_req_id = req->req_id;
 
+    // Karantin je možda istekao posle poslednje redovne provere. Odluka važi za ovaj trenutak.
+    IzvorStanje_Tick(s, sada_ms);
     Razlog razlog = Razlog::OK;
     if (req->snaga == 0 || IzvorStanje_Zauzeto(s) + req->snaga > s->ukupno) {
         razlog = Razlog::BUDZET;
@@ -112,10 +114,14 @@ static IzvorIshod ObradiRelease(IzvorStanje* s, const TeloRelease* rel)
     return IzvorIshod::NASTAVI;
 }
 
-/// STATUS bilo kog čvora u stablu; koren ga prosleđuje nepromenjenog.
+/// STATUS bilo kog čvora u stablu; koren ga prosleđuje nepromenjenog. Direktno ispod Izvora sme da
+/// bude samo koren, i koren samo tu.
 static IzvorIshod ObradiStatus(IzvorStanje* s, const TeloStatus* status, uint64_t sada_ms)
 {
+    const bool je_koren = status->id == s->koren_id;
+    const bool ispod_izvora = status->parent_id == Konst::ID_IZVORA;
     if (status->id > Konst::ID_AGREGATORA_MAX || status->parent_id > Konst::ID_AGREGATORA_MAX ||
+        je_koren != ispod_izvora ||
         !Stablo_Azuriraj(&s->stablo, status, sada_ms)) {
         ++s->brojaci.gresaka_protokola;
     }

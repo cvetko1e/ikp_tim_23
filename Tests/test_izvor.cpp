@@ -317,6 +317,41 @@ TEST(Izvor_TihaVezaNeBlokiraKoren)
     PROVERI(k.Trazi(1, 5) && k.Odgovor(1, 5));
 }
 
+/// REGISTER čiji poslednji bajt stigne posle roka ne prihvata se, ni kada je početak stigao na vreme.
+TEST(Izvor_RegisterPosleRoka)
+{
+    ProbniIzvor i;
+    PROVERI(i.ok);
+    Klijent k(i.izvor.port);
+    // Rok teče od prihvatanja veze, pa se to vreme uzima od Izvora.
+    volatile uint64_t* od_ms = &i.izvor.veze[0].od_ms;
+    const ULONGLONG kraj = GetTickCount64() + CEKANJE_MS;
+    while (*od_ms == 0 && GetTickCount64() < kraj) {
+        Sleep(1);
+    }
+    const uint64_t prihvacena = *od_ms;
+    PROVERI(prihvacena != 0);
+
+    uint8_t b[MAX_PORUKA_B];
+    Poruka p = Poruka_Napravi(TipPoruke::REGISTER);
+    p.telo.reg = {Uloga::AGREGATOR, 1, 1000};
+    const int n = Protokol_Serijalizuj(&p, b, MAX_PORUKA_B);
+    // Prvi deo budi select() malo pre roka, pa bi sledeća redovna provera roka bila tek posle kraja
+    // poruke.
+    while (GetTickCount64() - prihvacena < IZVOR_REGISTRACIJA_MS - 40) {
+        Sleep(1);
+    }
+    PROVERI(k.PosaljiBajtove(b, n - 1));
+    while (GetTickCount64() - prihvacena <= IZVOR_REGISTRACIJA_MS) {
+        Sleep(1);
+    }
+    k.PosaljiBajtove(b + n - 1, 1);  // pod opterećenjem je veza možda već zatvorena
+    PROVERI(k.Prekinut());
+
+    Klijent novi(i.izvor.port);
+    PROVERI(novi.Registruj(1));
+}
+
 /// Posle prekida koren sme odmah da se vrati, ali njegova stara dodela čeka 2 s.
 TEST(Izvor_KarantinIPonovnoPovezivanje)
 {

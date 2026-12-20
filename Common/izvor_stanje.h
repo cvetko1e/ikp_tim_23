@@ -67,14 +67,15 @@ IzvorIshod IzvorStanje_Registruj(IzvorStanje* s, const Poruka* p, Poruka* odgovo
 /// Poruka sa veze korena. POWER_REQ uvek dobija tačno jedan odgovor (ODGOVORI). RELEASE i STATUS
 /// daju NASTAVI. Sve ostalo, req_id koji ne raste i povrat veći od dodele su greška protokola
 /// (PREKINI); pozivalac tada prekida vezu i poziva IzvorStanje_PrekidKorena.
-/// STATUS sa neispravnim ID-jem se samo odbacuje i broji: mogao je da ga pošalje bilo koji čvor u
-/// stablu, pa zbog njega ne treba prekidati koren.
+/// STATUS sa neispravnim ID-jem ili pogrešnim položajem korena se samo odbacuje i broji: mogao je
+/// da ga pošalje bilo koji čvor u stablu, pa zbog njega ne treba prekidati koren.
 IzvorIshod IzvorStanje_Obradi(IzvorStanje* s, const Poruka* p, uint64_t sada_ms, Poruka* odgovor);
 
 /// Veza sa korenom je prekinuta: njegova dodela prelazi u karantin. Bez korena nema dejstvo.
 void IzvorStanje_PrekidKorena(IzvorStanje* s, uint64_t sada_ms);
 
-/// Oslobađa snagu kojoj je istekao karantin. Poziva se često, bar na svakih 100 ms.
+/// Oslobađa snagu kojoj je istekao karantin. Poziva se često, bar na svakih 100 ms, da bi i prikaz
+/// bio tačan. POWER_REQ to radi i sam, neposredno pre odluke.
 void IzvorStanje_Tick(IzvorStanje* s, uint64_t sada_ms);
 
 /// Snaga koja ne može da se odobri: dodela korena i karantin.

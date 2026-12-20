@@ -148,6 +148,12 @@ bool ObradiPoruku(Izvor* iz, IzvorVeza* v, const Poruka* p)
     return false;
 }
 
+/// Da li je vezi prošao rok za REGISTER.
+bool KasniRegistracija(const IzvorVeza& v, uint64_t sada_ms)
+{
+    return !v.koren && sada_ms - v.od_ms > IZVOR_REGISTRACIJA_MS;
+}
+
 /// Čita sve što je stiglo i obrađuje cele poruke. Vraća false ako vezu treba prekinuti. Poruke
 /// primljene pre zatvaranja veze obrađuju se pre prekida.
 bool CitajVezu(Izvor* iz, IzvorVeza* v)
@@ -175,6 +181,9 @@ bool CitajVezu(Izvor* iz, IzvorVeza* v)
     }
 
     const uint64_t vreme_prijema = GetTickCount64();
+    if (KasniRegistracija(*v, vreme_prijema)) {
+        return false;  // rok je prošao posle poslednje redovne provere (ObradiVreme)
+    }
     for (;;) {
         Poruka p;
         const int ishod = Protokol_Izvuci(&v->rx, &p);
@@ -235,10 +244,9 @@ void ObradiVreme(Izvor* iz, uint64_t sada_ms)
         if (v.soket == INVALID_SOCKET) {
             continue;
         }
-        const bool nema_registracije = !v.koren && sada_ms - v.od_ms > IZVOR_REGISTRACIJA_MS;
         const bool spora =
             KruzniBafer_Popunjeno(&v.tx) > 0 && sada_ms - v.tx_od_ms > Konst::TX_SPOR_MS;
-        if (nema_registracije || spora) {
+        if (KasniRegistracija(v, sada_ms) || spora) {
             ZatvoriVezu(iz, &v);
         }
     }

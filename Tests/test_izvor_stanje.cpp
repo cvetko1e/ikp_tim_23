@@ -209,6 +209,24 @@ TEST(IzvorStanje_KarantinPoslePrekida)
     PROVERI(i.Trazi(3, 70000) == IzvorIshod::ODGOVORI && i.Odgovor(3, Razlog::OK, 70000));
 }
 
+/// Zahtev vidi karantin istekao do tog trenutka, i ako od isteka nije bilo poziva IzvorStanje_Tick.
+TEST(IzvorStanje_ZahtevNaIstekuKarantina)
+{
+    ProbniIzvor i;
+    PROVERI(i.ok && i.Registruj(Uloga::AGREGATOR, 1) == IzvorIshod::ODGOVORI);
+    PROVERI(i.Trazi(1, UKUPNO) == IzvorIshod::ODGOVORI);
+    IzvorStanje_PrekidKorena(&i.s, T0);
+    PROVERI(i.Registruj(Uloga::AGREGATOR, 1) == IzvorIshod::ODGOVORI);
+
+    const uint64_t istek = T0 + Konst::KARANTIN_MS;
+    PROVERI(i.Trazi(1, UKUPNO, istek - 1) == IzvorIshod::ODGOVORI);
+    PROVERI(i.Odgovor(1, Razlog::BUDZET, 0));
+    PROVERI(i.Trazi(2, UKUPNO, istek) == IzvorIshod::ODGOVORI);
+    PROVERI(i.Odgovor(2, Razlog::OK, UKUPNO));
+    PROVERI_JEDNAKO(UKUPNO, IzvorStanje_Zauzeto(&i.s));
+    PROVERI_JEDNAKO(0, i.s.brojaci.prekrsaja);
+}
+
 /// Poruke pogrešnog smera, ponovljen REGISTER i poruka bez korena ne menjaju dodelu.
 TEST(IzvorStanje_NedozvoljenePoruke)
 {
@@ -245,6 +263,31 @@ TEST(IzvorStanje_StatusPuniStablo)
     PROVERI_JEDNAKO(4, i.s.brojaci.gresaka_protokola);
     PROVERI_JEDNAKO(3, Stablo_Broj(&i.s.stablo));
     PROVERI(i.s.koren_povezan);
+}
+
+/// Samo koren je direktno ispod Izvora. STATUS koji tvrdi drugačije se odbacuje, a stablo ostaje.
+TEST(IzvorStanje_StatusPogresnogPolozajaKorena)
+{
+    ProbniIzvor i;
+    PROVERI(i.ok && i.Registruj(Uloga::AGREGATOR, 1) == IzvorIshod::ODGOVORI);
+    PROVERI(i.Status(1, 0) == IzvorIshod::NASTAVI);
+    PROVERI(i.Status(2, 1) == IzvorIshod::NASTAVI);
+    PROVERI_JEDNAKO(0, i.s.brojaci.gresaka_protokola);
+
+    PROVERI(i.Status(2, 0) == IzvorIshod::NASTAVI);
+    PROVERI(i.Status(1, 2) == IzvorIshod::NASTAVI);
+    PROVERI_JEDNAKO(2, i.s.brojaci.gresaka_protokola);
+    PROVERI_JEDNAKO(1, Stablo_Nadji(&i.s.stablo, 2)->roditelj->id);
+    PROVERI_JEDNAKO(0, Stablo_Nadji(&i.s.stablo, 1)->roditelj->id);
+    PROVERI(i.s.koren_povezan);
+
+    // Posle prekida koren može da bude drugi čvor, a stari koren njegovo dete.
+    IzvorStanje_PrekidKorena(&i.s, T0);
+    PROVERI(i.Registruj(Uloga::AGREGATOR, 2) == IzvorIshod::ODGOVORI);
+    PROVERI(i.Status(2, 0) == IzvorIshod::NASTAVI);
+    PROVERI(i.Status(1, 2) == IzvorIshod::NASTAVI);
+    PROVERI_JEDNAKO(2, i.s.brojaci.gresaka_protokola);
+    PROVERI_JEDNAKO(2, Stablo_Nadji(&i.s.stablo, 1)->roditelj->id);
 }
 
 /// Prikaz: red Izvora u kW, stablo ispod njega i skraćivanje kada ne staje.

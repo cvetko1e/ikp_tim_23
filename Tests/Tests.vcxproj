@@ -36,10 +36,12 @@
   </ImportGroup>
   <ItemGroup>
     <ClInclude Include="test_okvir.h" />
+    <ClInclude Include="privremena_obrada.h" />
     <ClInclude Include="obrada_pomoc.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp" />
+    <ClCompile Include="privremena_obrada.cpp" />
     <ClCompile Include="test_okvir.cpp" />
     <ClCompile Include="test_hashmap.cpp" />
     <ClCompile Include="test_konfig.cpp" />

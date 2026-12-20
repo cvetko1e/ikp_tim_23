@@ -43,7 +43,6 @@
     <ClInclude Include="red_soketa.h" />
     <ClInclude Include="slanje.h" />
     <ClInclude Include="roditelj.h" />
-    <ClInclude Include="privremena_obrada.h" />
     <ClInclude Include="soketi.h" />
     <ClInclude Include="uredjaj.h" />
     <ClInclude Include="izvestaj.h" />
@@ -58,7 +57,6 @@
     <ClCompile Include="red_soketa.cpp" />
     <ClCompile Include="slanje.cpp" />
     <ClCompile Include="roditelj.cpp" />
-    <ClCompile Include="privremena_obrada.cpp" />
     <ClCompile Include="soketi.cpp" />
     <ClCompile Include="uredjaj.cpp" />
     <ClCompile Include="izvestaj.cpp" />

@@ -23,6 +23,31 @@ namespace {
 /// Postavlja ga Ctrl+C (ili zatvaranje konzole); glavna nit tada počinje gašenje.
 HANDLE g_stop = nullptr;
 
+/// Štiti g_stop: rukovalac koji je već pokrenut radi i posle svog uklanjanja, pa ne sme da
+/// koristi zatvoren handle (isto kao u Izvoru).
+SRWLOCK g_brava = SRWLOCK_INIT;
+
+/// Traži zaustavljanje, ako glavna nit već nije zatvorila g_stop. Sme iz bilo koje niti.
+void ZatraziStop()
+{
+    AcquireSRWLockExclusive(&g_brava);
+    if (g_stop != nullptr) {
+        SetEvent(g_stop);
+    }
+    ReleaseSRWLockExclusive(&g_brava);
+}
+
+/// Zatvara g_stop pri izlasku. Posle toga ZatraziStop nema dejstvo.
+void ZatvoriStop()
+{
+    AcquireSRWLockExclusive(&g_brava);
+    if (g_stop != nullptr) {
+        CloseHandle(g_stop);
+        g_stop = nullptr;
+    }
+    ReleaseSRWLockExclusive(&g_brava);
+}
+
 /// 1 kada glavna nit završi Cvor_Zaustavi (za CTRL_CLOSE_EVENT).
 volatile LONG g_ugaseno = 0;
 
@@ -34,10 +59,10 @@ BOOL WINAPI KonzolniSignal(DWORD signal)
     switch (signal) {
     case CTRL_C_EVENT:
     case CTRL_BREAK_EVENT:
-        SetEvent(g_stop);
+        ZatraziStop();
         return TRUE;
     case CTRL_CLOSE_EVENT: {
-        SetEvent(g_stop);
+        ZatraziStop();
         const ULONGLONG rok = GetTickCount64() + 4500;
         while (InterlockedCompareExchange(&g_ugaseno, 0, 0) == 0 && GetTickCount64() < rok) {
             Sleep(20);
@@ -168,9 +193,7 @@ int main(int argc, char** argv)
     SetConsoleCtrlHandler(nullptr, FALSE);
     if (g_stop == nullptr || !SetConsoleCtrlHandler(KonzolniSignal, TRUE)) {
         fprintf(stderr, "Greska: rukovalac za Ctrl+C nije postavljen\n");
-        if (g_stop != nullptr) {
-            CloseHandle(g_stop);
-        }
+        ZatvoriStop();
         Soket_Zavrsi();
         return 1;
     }
@@ -184,6 +207,7 @@ int main(int argc, char** argv)
         fprintf(stderr, "Greska: nema memorije za stanje obrade%s\n",
                 sa_tragom ? " (smanjiti --trag-najvise)" : "");
         SetConsoleCtrlHandler(KonzolniSignal, FALSE);
+        ZatvoriStop();
         Soket_Zavrsi();
         return 1;
     }
@@ -233,8 +257,7 @@ int main(int argc, char** argv)
 
     InterlockedExchange(&g_ugaseno, 1);
     SetConsoleCtrlHandler(KonzolniSignal, FALSE);
-    // g_stop se namerno ne zatvara: rukovalac koji je baš pokrenut mogao bi da pozove SetEvent
-    // nad zatvorenim (ili ponovo dodeljenim) handle-om. Proces se odmah završava.
+    ZatvoriStop();  // rukovalac je uklonjen, a sve niti koje koriste g_stop su završile
     Soket_Zavrsi();
     return izlaz;
 }

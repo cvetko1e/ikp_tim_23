@@ -8,7 +8,7 @@ su u dokumentu PODELA_RADA.
 | Folder | Vrsta | Sadržaj |
 |-|-|-|
 | `Common/` | statička biblioteka | zajednički tipovi i konstante, konfiguracija, strukture podataka (kružni bafer, red, ...), T_tajmer (K9) |
-| `Network/` | statička biblioteka | protokol (serijalizacija poruka), soketi i buđenje (K6), T_accept i T_io (K7), T_send (K8), T_roditelj i životni ciklus čvora (K9) |
+| `Network/` | statička biblioteka | protokol (serijalizacija poruka), soketi i buđenje (K6), T_accept i T_io (K7), T_send (K8), T_roditelj i životni ciklus čvora (K9), nit uređaja i izveštaj Potrošača (K10) |
 | `Agregator/` | program | isti `.exe` za koren, region i podregion |
 | `Izvor/` | program | Data destination, priključen na koren |
 | `Potrosac/` | program | simulator uređaja (Data source) |
@@ -33,6 +33,46 @@ Primer sa dva agregatora na jednom računaru (koren nema Izvor, pa samo pokušav
 ```
 Agregator.exe --id 1 --port 6001 --budzet 100 --roditelj 127.0.0.1:6000
 Agregator.exe --id 2 --port 6002 --budzet 50 --roditelj 127.0.0.1:6001
+```
+
+## Pokretanje Potrošača
+
+```
+Potrosac.exe --agregator IP:PORT [--agregator2 IP:PORT] --prvi-id N [--uredjaja N] [--zahteva N]
+             [--snaga KWmin-KWmax] [--zadrzavanje-ms N] [--rok-ms N] [--spor] [--spor-ms N]
+             [--krugova N] [--pauza] [--csv PUTANJA]
+```
+
+Svaki uređaj je jedna nit (`Network/uredjaj.h`). Uređaji se prvo registruju, pa svi istovremeno
+počinju da šalju zahteve. Uređaj čeka odgovor najviše rok + 300 ms, odobrenu snagu drži
+`--zadrzavanje-ms`, pa je vraća sa RELEASE. Na REVOKE ili prekid veze odmah prestaje da je
+koristi. Sve vreme čita poruke, osim u režimu `--spor`. Na kraju ispisuje ishode, gubitke,
+duplikate i kašnjenje (p50, p95, p99, max), a uz `--csv` upisuje jedan red po zahtevu. Opcije su
+opisane u `Potrosac.exe` bez argumenata.
+
+Primer za stress test 1 (100 uređaja po 100 zahteva) i snimak UMDH posle svakog kruga:
+
+```
+Potrosac.exe --agregator 127.0.0.1:6002 --prvi-id 1000 --uredjaja 100 --zahteva 100 --snaga 1-20 --csv t1.csv
+Potrosac.exe --agregator 127.0.0.1:6002 --prvi-id 1000 --uredjaja 100 --zahteva 100 --krugova 3 --pauza
+```
+
+Poslednji red izveštaja je provera. Ona daje `DA` samo ako se svaki uređaj registrovao i poslao
+sve zahteve, ako svaki zahtev ima odgovor (odobreno + odbijeno = poslato) i ako nema izgubljenih
+ni duplih odgovora. Zato krug u kom agregator nije radio ne prolazi. Izlazni kod je 0 kada su svi
+krugovi prošli proveru, 1 pri grešci, 2 za pogrešne argumente, a 3 kada provera nije prošla ili
+je test prekinut sa q ili Ctrl+C.
+
+Spor klijent (T4-K1) šalje zahteve, a odgovore ne čita `--spor-ms` (podrazumevano 10 s).
+Agregator treba da ga odvoji. Uređaj zato pre povezivanja postavlja prijemni bafer na 4 KB, jer
+bi Windows inače sam povećavao bafer i u njega bi stale desetine hiljada odgovora. I sa malim
+baferom kernel primi oko 5.000 odgovora, pa uređaj mora da pošalje više zahteva. Izmereno sa
+obradom A5: sa 5.000 zahteva spor klijent nije odvojen, a sa 5.300, 6.000, 7.000 i 10.000 jeste,
+i sa jednim i sa pet uređaja. Ispod 6.000 Potrošač ispisuje upozorenje. Uz `--spor` provera je da
+je agregator prekinuo vezu svakom uređaju:
+
+```
+Potrosac.exe --agregator 127.0.0.1:6002 --prvi-id 9000 --zahteva 10000 --spor
 ```
 
 ## Build

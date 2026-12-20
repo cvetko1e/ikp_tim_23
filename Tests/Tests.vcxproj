@@ -60,6 +60,9 @@
     <ClCompile Include="test_tajmer.cpp" />
     <ClCompile Include="test_roditelj.cpp" />
     <ClCompile Include="test_cvor.cpp" />
+    <ClCompile Include="test_uredjaj.cpp" />
+    <ClCompile Include="test_statistika.cpp" />
+    <ClCompile Include="test_izvestaj.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Common\Common.vcxproj">

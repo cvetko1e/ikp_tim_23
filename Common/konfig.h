@@ -6,8 +6,9 @@
  *
  *   Agregator.exe --id N --port P --budzet KW --roditelj IP:PORT [--prag-viska PROCENAT]
  *   Izvor.exe     --port P --ukupno KW [--kasnjenje-ms N]
- *   Potrosac.exe  --agregator IP:PORT --prvi-id N [--uredjaja N] [--zahteva N]
- *                 [--snaga KWmin-KWmax] [--zadrzavanje-ms N] [--rok-ms N] [--spor] [--csv PUTANJA]
+ *   Potrosac.exe  --agregator IP:PORT [--agregator2 IP:PORT] --prvi-id N [--uredjaja N]
+ *                 [--zahteva N] [--snaga KWmin-KWmax] [--zadrzavanje-ms N] [--rok-ms N]
+ *                 [--spor] [--spor-ms N] [--krugova N] [--pauza] [--csv PUTANJA]
  */
 
 #include <stddef.h>
@@ -36,6 +37,8 @@ struct KonfigIzvora {
 
 struct KonfigPotrosaca {
     AdresaIpPort agregator;
+    AdresaIpPort agregator2;           ///< druga grana (T1); važi samo uz ima_agregator2
+    bool         ima_agregator2;       ///< prva polovina uređaja ide na agregator, ostali na agregator2
     uint32_t     broj_uredjaja;        ///< broj niti T_uredjaj
     uint32_t     prvi_id;              ///< ID prvog uređaja; ostali su uzastopni
     uint32_t     zahteva_po_uredjaju;
@@ -44,6 +47,9 @@ struct KonfigPotrosaca {
     uint32_t     zadrzavanje_ms;       ///< koliko uređaj drži odobrenu snagu pre RELEASE
     uint32_t     rok_ms;               ///< rok_ms u POWER_REQ
     bool         spor_klijent;         ///< režim u kom simulator prestaje da čita odgovore
+    uint32_t     spor_ms;              ///< koliko spor klijent ne čita (podrazumevano 10.000)
+    uint32_t     krugova;              ///< koliko puta se ceo test ponavlja u istom procesu (T3)
+    bool         pauza;                ///< posle svakog kruga čeka Enter (snimak UMDH, T3)
     char         csv[260];             ///< putanja CSV izveštaja; prazno = bez CSV-a
 };
 

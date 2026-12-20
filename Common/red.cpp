@@ -155,3 +155,11 @@ uint32_t Red_Broj(Red* red)
     LeaveCriticalSection(&red->cs);
     return broj;
 }
+
+bool Red_JeZatvoren(Red* red)
+{
+    EnterCriticalSection(&red->cs);
+    const bool zatvoren = red->zatvoren;
+    LeaveCriticalSection(&red->cs);
+    return zatvoren;
+}

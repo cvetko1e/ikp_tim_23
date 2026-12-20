@@ -44,6 +44,7 @@
     <ClCompile Include="test_konfig.cpp" />
     <ClCompile Include="test_karantin.cpp" />
     <ClCompile Include="test_lista.cpp" />
+    <ClCompile Include="test_obrada.cpp" />
     <ClCompile Include="test_protokol.cpp" />
     <ClCompile Include="test_stablo.cpp" />
     <ClCompile Include="test_kruzni_bafer.cpp" />

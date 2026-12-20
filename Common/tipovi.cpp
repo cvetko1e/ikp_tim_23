@@ -47,6 +47,7 @@ const char* Poruka_ImeTipa(TipPoruke tip)
     case TipPoruke::PARENT_UP:    return "PARENT_UP";
     case TipPoruke::SHUTDOWN:     return "SHUTDOWN";
     case TipPoruke::ZATVORI:      return "ZATVORI";
+    case TipPoruke::PREKINI:      return "PREKINI";
     }
     return "?";
 }

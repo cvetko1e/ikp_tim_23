@@ -1,0 +1,21 @@
+Potrosac: uredjaji 1000-1099 na 127.0.0.1:6802 i 127.0.0.1:6804, 100 zahteva po uredjaju, 1.000-30.000 kW, zadrzavanje 50 ms, rok 5000 ms, krugova 1.
+q ili Ctrl+C za prekid.
+Krug 1: povezivanje i registracija 100 uredjaja...
+Registrovano 100 od 100 uredjaja. Pocetak zahteva.
+
+== Krug 1 ==
+Uredjaja: 100, registrovanih: 100, uspesnih registracija: 100
+Poslato: 10000, odobreno: 1035, odbijeno: 8965
+  BUDZET: 8965
+Izgubljeno: 0, zakasnelo: 0, duplikata: 0, nepoznatih odgovora: 0
+Prekinuto: 0, neposlato: 0
+Primljeno REVOKE: 0, opozvano: 0, poslato RELEASE: 1035
+Prekida veze: 0, neuspelih povezivanja: 0, odbijenih registracija: 0
+Neocekivanih poruka: 0, gresaka protokola: 0
+Svi odgovori: broj = 10000, min = 0.084 ms, p50 = 0.565 ms, p95 = 0.858 ms, p99 = 1.083 ms, max = 2.052 ms, prosek = 0.536 ms
+Odobreni: broj = 1035, min = 0.105 ms, p50 = 0.391 ms, p95 = 0.857 ms, p99 = 1.485 ms, max = 2.052 ms, prosek = 0.436 ms
+Odbijeni: broj = 8965, min = 0.084 ms, p50 = 0.583 ms, p95 = 0.858 ms, p99 = 1.056 ms, max = 1.545 ms, prosek = 0.547 ms
+Trajanje: 6328 ms, odgovora u sekundi: 1580.28
+Provera: odobreno + odbijeno = poslato (1035 + 8965 = 10000), registrovano 100 od 100, neposlato 0, izgubljenih 0, duplikata 0: DA
+CSV: <scratch>\t1\out2\t1_prag30_3_potrosac.csv
+Izlazni kod: 0

@@ -20,7 +20,10 @@ ipch/
 build/
 
 # Merenja i privremeni izlazi
-rezultati/
+/rezultati/
 *.etl
 *.blg
 *.dmp
+
+# npm (Dokumentacija/napravi_dokument.js)
+node_modules/

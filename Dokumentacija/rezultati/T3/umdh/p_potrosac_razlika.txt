@@ -1,0 +1,68 @@
+// Debug library initialized ...
+7FF6F2BE0000-7FF6F2C75FFF DBGHELP: Potrosac - no symbols loaded
+7FFBCF310000-7FFBCF508FFF DBGHELP: ntdll - export symbols
+7FFBCEDC0000-7FFBCEE81FFF DBGHELP: KERNEL32 - export symbols
+7FFBCC900000-7FFBCCBF6FFF DBGHELP: KERNELBASE - export symbols
+7FFBCCE20000-7FFBCCF1FFFF DBGHELP: ucrtbase - export symbols
+7FFBCE710000-7FFBCE782FFF DBGHELP: WS2_32 - export symbols
+7FFBCE850000-7FFBCE975FFF DBGHELP: RPCRT4 - export symbols
+7FFBCB0B0000-7FFBCB0C1FFF DBGHELP: kernel.appcore - export symbols
+7FFBCD750000-7FFBCD7EDFFF DBGHELP: msvcrt - export symbols
+7FFBCBF10000-7FFBCBF79FFF DBGHELP: mswsock - export symbols
+//                                                                          
+// Each log entry has the following syntax:                                 
+//                                                                          
+// + BYTES_DELTA (NEW_BYTES - OLD_BYTES) NEW_COUNT allocs BackTrace TRACEID 
+// + COUNT_DELTA (NEW_COUNT - OLD_COUNT) BackTrace TRACEID allocations      
+//     ... stack trace ...                                                  
+//                                                                          
+// where:                                                                   
+//                                                                          
+//     BYTES_DELTA - increase in bytes between before and after log         
+//     NEW_BYTES - bytes in after log                                       
+//     OLD_BYTES - bytes in before log                                      
+//     COUNT_DELTA - increase in allocations between before and after log   
+//     NEW_COUNT - number of allocations in after log                       
+//     OLD_COUNT - number of allocations in before log                      
+//     TRACEID - decimal index of the stack trace in the trace database     
+//         (can be used to search for allocation instances in the original  
+//         UMDH logs).                                                      
+//                                                                          
+
+
++     d90 (   f80 -   1f0)      8 allocs	BackTraceFCEC9125
++       7 (     8 -     1)	BackTraceFCEC9125	allocations
+
+	ntdll!RtlAllocateHeap+AFD
+	KERNELBASE!GlobalAlloc+83
+	WS2_32!WahInsertHandleContext+160
+	mswsock!???+0 : 7FFBCBF176DB
+	mswsock!???+0 : 7FFBCBF16FDA
+	WS2_32!WSASocketW+130
+	WS2_32!socket+6E
+	Potrosac!???+0 : 7FF6F2BED41F
+	Potrosac!???+0 : 7FF6F2BEE2F4
+	Potrosac!???+0 : 7FF6F2BEE359
+	ucrtbase!configthreadlocale+92
+	KERNEL32!BaseThreadInitThunk+14
+	ntdll!RtlUserThreadStart+21
+
++     d90 (   f80 -   1f0)      8 allocs	BackTraceFCEC96A5
++       7 (     8 -     1)	BackTraceFCEC96A5	allocations
+
+	ntdll!RtlAllocateHeap+AFD
+	KERNELBASE!GlobalAlloc+83
+	WS2_32!WahInsertHandleContext+160
+	WS2_32!send+466
+	mswsock!???+0 : 7FFBCBF1702A
+	WS2_32!WSASocketW+130
+	WS2_32!socket+6E
+	Potrosac!???+0 : 7FF6F2BED41F
+	Potrosac!???+0 : 7FF6F2BEE2F4
+	Potrosac!???+0 : 7FF6F2BEE359
+	ucrtbase!configthreadlocale+92
+	KERNEL32!BaseThreadInitThunk+14
+	ntdll!RtlUserThreadStart+21
+
+
+Total increase ==   1b20 requested +    2a0 overhead =   1dc0

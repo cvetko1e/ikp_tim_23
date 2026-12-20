@@ -1,0 +1,51 @@
+// Debug library initialized ...
+7FF6400C0000-7FF640153FFF DBGHELP: Izvor - no symbols loaded
+7FFBCF310000-7FFBCF508FFF DBGHELP: ntdll - export symbols
+7FFBCEDC0000-7FFBCEE81FFF DBGHELP: KERNEL32 - export symbols
+7FFBCC900000-7FFBCCBF6FFF DBGHELP: KERNELBASE - export symbols
+7FFBCCE20000-7FFBCCF1FFFF DBGHELP: ucrtbase - export symbols
+7FFBCE710000-7FFBCE782FFF DBGHELP: WS2_32 - export symbols
+7FFBCE850000-7FFBCE975FFF DBGHELP: RPCRT4 - export symbols
+7FFBCBF10000-7FFBCBF79FFF DBGHELP: mswsock - export symbols
+7FFBCB0B0000-7FFBCB0C1FFF DBGHELP: kernel.appcore - export symbols
+7FFBCD750000-7FFBCD7EDFFF DBGHELP: msvcrt - export symbols
+//                                                                          
+// Each log entry has the following syntax:                                 
+//                                                                          
+// + BYTES_DELTA (NEW_BYTES - OLD_BYTES) NEW_COUNT allocs BackTrace TRACEID 
+// + COUNT_DELTA (NEW_COUNT - OLD_COUNT) BackTrace TRACEID allocations      
+//     ... stack trace ...                                                  
+//                                                                          
+// where:                                                                   
+//                                                                          
+//     BYTES_DELTA - increase in bytes between before and after log         
+//     NEW_BYTES - bytes in after log                                       
+//     OLD_BYTES - bytes in before log                                      
+//     COUNT_DELTA - increase in allocations between before and after log   
+//     NEW_COUNT - number of allocations in after log                       
+//     OLD_COUNT - number of allocations in before log                      
+//     TRACEID - decimal index of the stack trace in the trace database     
+//         (can be used to search for allocation instances in the original  
+//         UMDH logs).                                                      
+//                                                                          
+
+
+-     110 (     0 -   110)      0 allocs	BackTraceCAAA989B
+-       2 (     0 -     2)	BackTraceCAAA989B	allocations
+
+	ntdll!RtlAllocateHeap+AFD
+	ntdll!TpReleaseCleanupGroupMembers+1D51
+	ntdll!TpReleaseCleanupGroupMembers+4F0
+	KERNEL32!BaseThreadInitThunk+14
+	ntdll!RtlUserThreadStart+21
+
+-     720 (     0 -   720)      0 allocs	BackTraceCAAA981B
+-       2 (     0 -     2)	BackTraceCAAA981B	allocations
+
+	ntdll!RtlAllocateHeap+AFD
+	ntdll!TpReleaseCleanupGroupMembers+B5C
+	KERNEL32!BaseThreadInitThunk+14
+	ntdll!RtlUserThreadStart+21
+
+
+Total decrease ==    830 requested +     b0 overhead =    8e0

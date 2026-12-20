@@ -1,0 +1,9 @@
+Agregator 1 slusa na portu 6801 (budzet 600.000 kW, prag viska 30%), roditelj 127.0.0.1:6800.
+q ili Ctrl+C za gasenje.
+[roditelj] povezan sa 127.0.0.1:6800, veza 1
+Gasenje...
+Ugaseno za 0 ms.
+Stanje (kW): B=600.000 H=0.000 U=0.000 R=0.000 W=0.000
+Zahteva: odobreno 525, odbijeno 0. Upita roditelju 74, isteklih 0. Gresaka protokola 0, odbijenih registracija 0.
+Mreza: prihvaceno veza 2, poruka primljeno 744, predato za slanje 685, prekida 2, sporih klijenata 0. Roditelj: 1 pokusaja, 1 povezivanja.
+Prekrsaja: 0, invarijante: vaze

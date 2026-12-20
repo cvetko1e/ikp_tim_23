@@ -1,0 +1,58 @@
+== T1, prag 0%, pokretanje 3: Potrosac 6.53 s
+  [DA] Potrosac: provera i izlazni kod: Provera: odobreno + odbijeno = poslato (1036 + 8964 = 10000), registrovano 100 od 100, neposlato 0, izgubljenih 0, duplikata 0: DA | izlaz 0
+  [DA] 10.000 jedinstvenih parova, svaki tacno jedan konacan odgovor: redova 10000, parova 10000, odobreno 1036, odbijeno 8964, ostalo 0
+  [DA] odobreno > 0 i odbijeno > 0: 1036 i 8964
+  [DA] zahtev preko B ulaznog agregatora uvek BUDZET: 900 od 900 (Region 1 B = 250, Podregion B = 25 kW); razlozi odbijanja {'BUDZET': 8964}
+  [DA] podregion: bez prekrsaja tokom celog testa: Prekrsaja: 0, invarijante: vaze | izlaz 0
+  [DA] region1: bez prekrsaja tokom celog testa: Prekrsaja: 0, invarijante: vaze | izlaz 0
+  [DA] region2: bez prekrsaja tokom celog testa: Prekrsaja: 0, invarijante: vaze | izlaz 0
+  [DA] koren: bez prekrsaja tokom celog testa: Prekrsaja: 0, invarijante: vaze | izlaz 0
+  [DA] koren: R = W = 0, U = zbir H dece, H - U <= prag: H=0.000 U=0.000 R=0.000 W=0.000, zbir H dece 0.000
+  [DA] Region 1: R = W = 0, U = zbir H dece, H - U <= prag: H=0.000 U=0.000 R=0.000 W=0.000, zbir H dece 0.000
+  [DA] Region 2: R = W = 0, U = zbir H dece, H - U <= prag: H=0.000 U=0.000 R=0.000 W=0.000, zbir H dece 0.000
+  [DA] Podregion: R = W = 0, U = zbir H dece, H - U <= prag: H=0.000 U=0.000 R=0.000 W=0.000, zbir H dece 0.000
+  [DA] Izvor: dodela korenu = H korena: dodeljeno 0.000, H korena 0.000
+  [DA] prag 0: sav visak vracen do Izvora: dodeljeno 0.000
+  [DA] Izvor: uredan izlaz: izlaz 0
+  Svi odgovori: broj = 10000, min = 0.080 ms, p50 = 0.532 ms, p95 = 0.915 ms, p99 = 1.080 ms, max = 15.795 ms, prosek = 0.532 ms
+  Odobreni: broj = 1036, min = 0.151 ms, p50 = 0.511 ms, p95 = 0.932 ms, p99 = 2.164 ms, max = 15.795 ms, prosek = 0.576 ms
+  Odbijeni: broj = 8964, min = 0.080 ms, p50 = 0.535 ms, p95 = 0.913 ms, p99 = 1.068 ms, max = 1.449 ms, prosek = 0.527 ms
+  Trajanje: 6406 ms, odgovora u sekundi: 1561.04
+  Prikaz Izvora posle smirivanja:
+    1000.000 dodeljeno=0.000 karantin=0.000 slobodno=1000.000 kW, koren: agregator 1
+    Agregator 1: B=600.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 2
+    Agregator 2: B=250.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+    Agregator 3: B=300.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 1
+    Agregator 4: B=25.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+  potrosac: CPU max 9.67 % svih jezgara, privatno max 3166208 B, niti max 28, handle max 228
+  region1: CPU max 3.22 % svih jezgara, privatno max 1384448 B, niti max 10, handle max 96
+  podregion: CPU max 3.58 % svih jezgara, privatno max 1445888 B, niti max 10, handle max 80
+  region2: CPU max 0.37 % svih jezgara, privatno max 1064960 B, niti max 10, handle max 77
+  koren: CPU max 0.0 % svih jezgara, privatno max 1073152 B, niti max 10, handle max 78
+  izvor: CPU max 0.37 % svih jezgara, privatno max 983040 B, niti max 5, handle max 59
+  max Processor(_Total)\% Processor Time: 7.6 (uzoraka 14)
+  max System\Context Switches/sec: 54629.7 (uzoraka 14)
+  max System\Threads: 4634.0 (uzoraka 15)
+  max TCPv4\Segments/sec: 55553.1 (uzoraka 14)
+  max Memory\Available MBytes: 11814.0 (uzoraka 15)
+  max Process(Agregator)\% Processor Time: 0.0 (uzoraka 14)
+  max Process(Agregator)\Private Bytes: 1073152.0 (uzoraka 15)
+  max Process(Agregator)\Thread Count: 10.0 (uzoraka 15)
+  max Process(Agregator)\Handle Count: 78.0 (uzoraka 15)
+  max Process(Agregator#1)\% Processor Time: 15.3 (uzoraka 14)
+  max Process(Agregator#1)\Private Bytes: 1384448.0 (uzoraka 15)
+  max Process(Agregator#1)\Thread Count: 10.0 (uzoraka 15)
+  max Process(Agregator#1)\Handle Count: 93.0 (uzoraka 15)
+  max Process(Agregator#2)\% Processor Time: 1.5 (uzoraka 14)
+  max Process(Agregator#2)\Private Bytes: 1064960.0 (uzoraka 15)
+  max Process(Agregator#2)\Thread Count: 10.0 (uzoraka 15)
+  max Process(Agregator#2)\Handle Count: 77.0 (uzoraka 15)
+  max Process(Agregator#3)\% Processor Time: 15.3 (uzoraka 14)
+  max Process(Agregator#3)\Private Bytes: 1445888.0 (uzoraka 15)
+  max Process(Agregator#3)\Thread Count: 10.0 (uzoraka 15)
+  max Process(Agregator#3)\Handle Count: 79.0 (uzoraka 15)
+  max Process(Izvor)\% Processor Time: 1.6 (uzoraka 14)
+  max Process(Izvor)\Private Bytes: 983040.0 (uzoraka 15)
+  max Process(Izvor)\Thread Count: 5.0 (uzoraka 15)
+  max Process(Izvor)\Handle Count: 59.0 (uzoraka 15)
+  SVE: DA

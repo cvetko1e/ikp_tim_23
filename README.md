@@ -90,18 +90,28 @@ Putanje.exe --koren ID --potrosac CSV [--potrosac CSV ...] --trag CSV [--trag CS
 | Grupa | Značenje |
 |-|-|
 | `lokalno` | odobrio ulazni agregator iz svog H |
-| `koren` | upit je stigao do korena i koren ga je odobrio iz svog H |
-| `izvor` | i koren je poslao upit Izvoru |
+| `koren` | upit je stigao do korena, koren ga je odobrio iz svog H i zahtev je dobio baš tu snagu |
+| `izvor` | isto, ali je i koren poslao upit Izvoru i dobio odobrenje |
 | `medjucvor` | odobrio čvor između ulaznog i korena |
 | `pokriven` | čekao je snagu iz ranijeg upita ili RELEASE-a, pa svoj upit nije poslat |
+| `druga_snaga` | upit je poslat, ali je zahtev odobren iz druge snage (RELEASE ili odgovor na drugi upit) |
 | `bez_putanje` | odobren, ali zapisi nedostaju ili se ne slažu |
 
 Odbijeni, istekli, izgubljeni i prekinuti zahtevi se broje posebno i ne ulaze u kašnjenje. Svi
 programi moraju da rade na istom računaru, jer se zapisi porede i po vremenu (`GetTickCount64`).
 
+Trag čuva i `odgovor_req_id`: ID pozitivnog odgovora roditelja pri čijoj obradi je zahtev odobren,
+ili 0 ako je snagu oslobodio drugi događaj. Za `medjucvor`, `koren` i `izvor` on na svakoj vezi mora
+da bude jednak `up_req_id`. Inače zahtev nije čekao odgovor na svoj upit, pa ide u `druga_snaga`.
+Tragovi bez te kolone se učitavaju uz upozorenje, a zahtevi sa upitom u njima su `bez_putanje`.
+
+Isti zahtev Potrošača ne sme da se pojavi dvaput u ulaznim CSV-ovima, a izlazni fajl mora da bude
+različit od svih ulaznih.
+
 Uz `--cilj` izlazni kod je 3 ako neki ulazni agregator nema bar `--najmanje` uzoraka u toj grupi
-ili ako nedostaje ulazni zapis nekog odobrenog zahteva, pa merenje treba ponoviti. Pod opterećenjem je `pokriven` očekivano najveća grupa, jer zahtevi
-tada čekaju snagu iz ranijih upita. `--zahtev` ispisuje trag jednog zahteva kroz sve nivoe:
+ili ako nedostaje ulazni zapis nekog odobrenog zahteva, pa merenje treba ponoviti. Pod opterećenjem
+su `pokriven` i `druga_snaga` očekivano velike grupe, jer zahtevi tada dele snagu iz ranijih upita i
+RELEASE-a. Zato je za `koren` i `izvor` bolje manje uređaja sa više zahteva. `--zahtev` ispisuje trag jednog zahteva kroz sve nivoe:
 
 ```
 Putanje.exe --koren 1 --potrosac potrosac.csv --trag trag_1.csv --trag trag_2.csv --trag trag_3.csv --trag trag_4.csv --cilj koren --najmanje 100

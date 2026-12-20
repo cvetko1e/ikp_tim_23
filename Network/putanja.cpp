@@ -16,8 +16,10 @@ namespace {
 
 constexpr int NAJVISE_POLJA = 12;
 
-const char ZAGLAVLJE_TRAGA[] =
+const char STARI_TRAG[] =
     "vreme_ms,cvor,posiljalac,req_id,snaga_w,odluka,razlog,up_req_id,cekao";
+const char ZAGLAVLJE_TRAGA[] =
+    "vreme_ms,cvor,posiljalac,req_id,snaga_w,odluka,razlog,up_req_id,cekao,odgovor_req_id";
 const char ZAGLAVLJE_POTROSACA[] =
     "krug,uredjaj,req_id,snaga_w,ishod,razlog,poslat_ms,odgovor_ms,kraj_ms,"
     "kasnjenje_us,zakasneo,opozvan";
@@ -138,10 +140,16 @@ bool UcitajCsv(Putanje* p, const char* putanja, const char* zaglavlje, int br_po
             red[--duzina] = '\0';
         }
         if (broj_reda == 1) {
+            // Stari trag nema podatak o tome pri kom odgovoru je zahtev odobren.
+            if (zaglavlje == ZAGLAVLJE_TRAGA && strcmp(red, STARI_TRAG) == 0) {
+                p->stari_trag = true;
+                br_polja = 9;
+                continue;
+            }
             problem = strcmp(red, zaglavlje) == 0 ? nullptr : "neocekivano zaglavlje";
             continue;
         }
-        char* polja[NAJVISE_POLJA];
+        char* polja[NAJVISE_POLJA] = {};
         problem = PodeliPolja(red, polja) == br_polja ? obradi(p, polja) : "pogresan broj polja";
     }
     if (problem == nullptr && ferror(f) != 0) {
@@ -165,7 +173,8 @@ const char* ObradiRedTraga(Putanje* p, char** polja)
     if (!ParsirajU64(polja[0], &z.vreme_ms) || !ParsirajU32(polja[1], &z.cvor) ||
         !ParsirajU32(polja[2], &z.posiljalac) || !ParsirajU32(polja[3], &z.req_id) ||
         !ParsirajU32(polja[4], &z.snaga) || !ParsirajU32(polja[7], &z.up_req_id) ||
-        !Konfig_ParsirajBroj(polja[8], 0, 1, &cekao)) {
+        !Konfig_ParsirajBroj(polja[8], 0, 1, &cekao) ||
+        (polja[9] != nullptr && !ParsirajU32(polja[9], &z.odgovor_req_id))) {
         return "neispravan broj";
     }
     if (!ParsirajRazlog(polja[6], &z.razlog)) {
@@ -178,18 +187,30 @@ const char* ObradiRedTraga(Putanje* p, char** polja)
     return Putanje_DodajZapis(p, &z) ? nullptr : "nema memorije";
 }
 
-/// Red iz CSV-a Potrošača. Polja kraj_ms, zakasneo i opozvan ovde nisu potrebna.
+/// Red iz CSV-a Potrošača. Proverava i polja koja ne utiču na izbor putanje.
 const char* ObradiRedPotrosaca(Putanje* p, char** polja)
 {
     ZahtevUredjaja z = {};
+    uint64_t kraj = 0;
+    uint32_t kasni = 0, opozvan = 0;
     if (!ParsirajU32(polja[0], &z.krug) || !ParsirajU32(polja[1], &z.uredjaj) ||
         !ParsirajU32(polja[2], &z.req_id) || !ParsirajU32(polja[3], &z.snaga) ||
         !ParsirajU64(polja[6], &z.poslat_ms) || !ParsirajU64(polja[7], &z.odgovor_ms) ||
-        !ParsirajU32(polja[9], &z.kasnjenje_us)) {
+        !ParsirajU64(polja[8], &kraj) || !ParsirajU32(polja[9], &z.kasnjenje_us) ||
+        !Konfig_ParsirajBroj(polja[10], 0, 1, &kasni) ||
+        !Konfig_ParsirajBroj(polja[11], 0, 1, &opozvan)) {
         return "neispravan broj";
     }
     if (!ParsirajIshod(polja[4], &z.ishod) || !ParsirajRazlog(polja[5], &z.razlog)) {
         return "nepoznat ishod ili razlog";
+    }
+    const bool odobren = z.ishod == IshodZahteva::ODOBREN;
+    const bool odbijen = z.ishod == IshodZahteva::ODBIJEN;
+    if (z.ishod == IshodZahteva::CEKA || z.ishod == IshodZahteva::NEPOSLAT ||
+        (odobren && z.razlog != Razlog::OK) || (odbijen && z.razlog == Razlog::OK) ||
+        ((odobren || odbijen) && z.odgovor_ms == 0) ||
+        (z.odgovor_ms != 0 && z.odgovor_ms < z.poslat_ms)) {
+        return "neuskladjen ishod, razlog ili vreme odgovora";
     }
     return Putanje_DodajZahtev(p, &z) ? nullptr : "nema memorije";
 }
@@ -221,15 +242,22 @@ uint32_t Nadji(const Putanje* p, uint32_t posiljalac, uint32_t req_id, uint64_t 
 /// Grupa odobrenog zahteva čiji su zapisi već nađeni. `cela` je false ako neki zapis nedostaje.
 GrupaPutanje GrupaOdobrenog(const Putanje* p, const ZahtevUredjaja* z, bool cela)
 {
-    if (z->dubina == 0 || !cela || p->zapisi[z->zapisi[0] - 1].snaga != z->snaga) {
+    if (z->dubina == 0 || p->zapisi[z->zapisi[0] - 1].snaga != z->snaga) {
         return GrupaPutanje::BEZ_PUTANJE;
     }
     for (uint32_t i = 0; i < z->dubina; ++i) {
-        // Dete može da odobri zahtev iz snage koja se oslobodila i kada je njegov upit odbijen.
-        // Tada se ne zna odakle je snaga.
-        if (p->zapisi[z->zapisi[i] - 1].razlog != Razlog::OK) {
+        const ZapisCvora& c = p->zapisi[z->zapisi[i] - 1];
+        if (c.razlog != Razlog::OK || (c.up_req_id != 0 && !c.cekao)) {
             return GrupaPutanje::BEZ_PUTANJE;
         }
+        // Zahtev je dobio snagu pre odgovora na svoj upit, čak i ako je u istoj milisekundi. Šta je
+        // roditelj odlučio više nije važno. Stari trag ovo ne beleži, pa tu nema dokaza.
+        if (c.up_req_id != 0 && c.odgovor_req_id != c.up_req_id) {
+            return p->stari_trag ? GrupaPutanje::BEZ_PUTANJE : GrupaPutanje::DRUGA_SNAGA;
+        }
+    }
+    if (!cela) {
+        return GrupaPutanje::BEZ_PUTANJE;
     }
     const ZapisCvora* poslednji = &p->zapisi[z->zapisi[z->dubina - 1] - 1];
     if (poslednji->up_req_id != 0) {
@@ -244,11 +272,37 @@ GrupaPutanje GrupaOdobrenog(const Putanje* p, const ZahtevUredjaja* z, bool cela
     return poslednji->cvor == p->koren_id ? GrupaPutanje::KOREN : GrupaPutanje::MEDJUCVOR;
 }
 
-void OdrediJedan(const Putanje* p, ZahtevUredjaja* z)
+/// Redosled po ključu, vremenu slanja i krugu. Sam CSV zadržava ulazni raspored.
+int PorediZahteve(const void* a, const void* b)
+{
+    const ZahtevUredjaja& x = **static_cast<ZahtevUredjaja* const*>(a);
+    const ZahtevUredjaja& y = **static_cast<ZahtevUredjaja* const*>(b);
+    if (x.uredjaj != y.uredjaj) return x.uredjaj < y.uredjaj ? -1 : 1;
+    if (x.req_id != y.req_id) return x.req_id < y.req_id ? -1 : 1;
+    if (x.poslat_ms != y.poslat_ms) return x.poslat_ms < y.poslat_ms ? -1 : 1;
+    if (x.krug != y.krug) return x.krug < y.krug ? -1 : 1;
+    return 0;
+}
+
+/// Novi krug može ponovo koristiti isti req_id na istom uređaju.
+bool IstiKljuc(const ZahtevUredjaja* a, const ZahtevUredjaja* b)
+{
+    return a != nullptr && b != nullptr && a->uredjaj == b->uredjaj && a->req_id == b->req_id;
+}
+
+void OdrediJedan(const Putanje* p, ZahtevUredjaja* z, const ZahtevUredjaja* pre,
+                 const ZahtevUredjaja* posle)
 {
     z->dubina = 0;
-    const uint64_t odgovor = z->odgovor_ms != 0 ? z->odgovor_ms : UINT64_MAX;
-    uint32_t i = Nadji(p, z->uredjaj, z->req_id, z->poslat_ms, odgovor);
+    uint64_t kraj = z->odgovor_ms != 0 ? z->odgovor_ms : UINT64_MAX;
+    const bool isti_sledeci = IstiKljuc(z, posle);
+    const bool nejasno = (IstiKljuc(pre, z) && pre->poslat_ms == z->poslat_ms) ||
+                         (isti_sledeci && posle->poslat_ms == z->poslat_ms);
+    // I kada nema odgovora, trag sledećeg slanja ne pripada ovom zahtevu.
+    if (!nejasno && isti_sledeci && posle->poslat_ms <= kraj) {
+        kraj = posle->poslat_ms - 1;
+    }
+    uint32_t i = nejasno ? 0 : Nadji(p, z->uredjaj, z->req_id, z->poslat_ms, kraj);
     bool cela = i != 0;
     while (i != 0) {
         const ZapisCvora* c = &p->zapisi[i - 1];
@@ -326,6 +380,7 @@ const char* Grupa_Ime(GrupaPutanje grupa)
     case GrupaPutanje::KOREN:       return "koren";
     case GrupaPutanje::IZVOR:       return "izvor";
     case GrupaPutanje::POKRIVEN:    return "pokriven";
+    case GrupaPutanje::DRUGA_SNAGA: return "druga_snaga";
     case GrupaPutanje::BEZ_PUTANJE: return "bez_putanje";
     case GrupaPutanje::ODBIJEN:     return "odbijen";
     case GrupaPutanje::ISTEKAO:     return "istekao";
@@ -384,7 +439,7 @@ bool Putanje_DodajZahtev(Putanje* p, const ZahtevUredjaja* zahtev)
 
 bool Putanje_UcitajTrag(Putanje* p, const char* putanja, char* greska, size_t kap)
 {
-    return UcitajCsv(p, putanja, ZAGLAVLJE_TRAGA, 9, ObradiRedTraga, greska, kap);
+    return UcitajCsv(p, putanja, ZAGLAVLJE_TRAGA, 10, ObradiRedTraga, greska, kap);
 }
 
 bool Putanje_UcitajPotrosac(Putanje* p, const char* putanja, char* greska, size_t kap)
@@ -392,11 +447,31 @@ bool Putanje_UcitajPotrosac(Putanje* p, const char* putanja, char* greska, size_
     return UcitajCsv(p, putanja, ZAGLAVLJE_POTROSACA, 12, ObradiRedPotrosaca, greska, kap);
 }
 
-void Putanje_Odredi(Putanje* p)
+const char* Putanje_Odredi(Putanje* p)
 {
-    for (uint32_t i = 0; i < p->br_zahteva; ++i) {
-        OdrediJedan(p, &p->zahtevi[i]);
+    const uint32_t n = p->br_zahteva;
+    if (n == 0) {
+        return nullptr;
     }
+    ZahtevUredjaja** red = static_cast<ZahtevUredjaja**>(malloc(n * sizeof(ZahtevUredjaja*)));
+    if (red == nullptr) {
+        return "nema memorije za proveru krugova";
+    }
+    for (uint32_t i = 0; i < n; ++i) {
+        red[i] = &p->zahtevi[i];
+    }
+    qsort(red, n, sizeof(*red), PorediZahteve);
+    for (uint32_t i = 1; i < n; ++i) {
+        if (PorediZahteve(&red[i - 1], &red[i]) == 0) {
+            free(red);
+            return "ponovljen zahtev Potrosaca, proveriti preklapanje ulaznih fajlova";
+        }
+    }
+    for (uint32_t i = 0; i < n; ++i) {
+        OdrediJedan(p, red[i], i > 0 ? red[i - 1] : nullptr, i + 1 < n ? red[i + 1] : nullptr);
+    }
+    free(red);
+    return nullptr;
 }
 
 uint32_t Putanje_UlazniCvor(const Putanje* p, const ZahtevUredjaja* zahtev)
@@ -500,18 +575,20 @@ uint32_t Putanje_IspisiZahtev(FILE* f, const Putanje* p, uint32_t uredjaj, uint3
                 z->krug, z->uredjaj, z->req_id, z->snaga / 1000, z->snaga % 1000,
                 Ishod_Ime(z->ishod), Razlog_Ime(z->razlog), Grupa_Ime(z->grupa),
                 z->kasnjenje_us / 1000.0);
-        fprintf(f, "%8s %8s %11s %10s %12s %-9s %-14s %10s\n", "posle_ms", "cvor", "posiljalac",
-                "req_id", "snaga_w", "odluka", "razlog", "up_req_id");
+        fprintf(f, "%8s %8s %11s %10s %12s %-9s %-14s %10s %15s\n", "posle_ms", "cvor",
+                "posiljalac", "req_id", "snaga_w", "odluka", "razlog", "up_req_id",
+                "odgovor_req_id");
         for (uint32_t d = 0; d < z->dubina; ++d) {
             const ZapisCvora* c = &p->zapisi[z->zapisi[d] - 1];
-            fprintf(f, "%8llu %8u %11u %10u %12u %-9s %-14s %10u%s\n",
+            fprintf(f, "%8llu %8u %11u %10u %12u %-9s %-14s %10u %15u%s\n",
                     static_cast<unsigned long long>(c->vreme_ms - z->poslat_ms), c->cvor,
                     c->posiljalac, c->req_id, c->snaga,
                     c->razlog == Razlog::OK ? "odobreno" : "odbijeno", Razlog_Ime(c->razlog),
-                    c->up_req_id, c->cekao && c->up_req_id == 0 ? "  (cekao bez novog upita)" : "");
+                    c->up_req_id, c->odgovor_req_id,
+                    c->cekao && c->up_req_id == 0 ? "  (cekao bez novog upita)" : "");
         }
         if (z->grupa == GrupaPutanje::IZVOR) {
-            fprintf(f, "Upit %u korena otisao je Izvoru.\n",
+            fprintf(f, "Upit %u korena odobrio je Izvor.\n",
                     p->zapisi[z->zapisi[z->dubina - 1] - 1].up_req_id);
         }
     }

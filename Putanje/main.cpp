@@ -8,6 +8,7 @@
  * uzoraka u ciljnoj grupi (--cilj), pa test treba ponoviti.
  */
 
+#include "platforma.h"
 #include "konfig.h"
 #include "konstante.h"
 #include "putanja.h"
@@ -113,6 +114,46 @@ bool ParsirajArgumente(int argc, char** argv, Argumenti* a)
     return true;
 }
 
+/// Da li --izlaz nije nijedan od ulaznih fajlova. Poredi stvarne fajlove, pa različiti zapisi
+/// putanje i hard linkovi ne mogu da sakriju ulaz.
+bool OdvojenIzlaz(int argc, char** argv, const char* izlaz)
+{
+    if (izlaz == nullptr) {
+        return true;
+    }
+    const DWORD deljenje = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
+    HANDLE h = CreateFileA(izlaz, 0, deljenje, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (h == INVALID_HANDLE_VALUE) {
+        // Kada ni folder ne postoji, grešku prijavljuje upis.
+        const DWORD kod = GetLastError();
+        return kod == ERROR_FILE_NOT_FOUND || kod == ERROR_PATH_NOT_FOUND;
+    }
+    BY_HANDLE_FILE_INFORMATION cilj = {};
+    const bool procitan = GetFileInformationByHandle(h, &cilj) != 0;
+    CloseHandle(h);
+    if (!procitan) {
+        return false;
+    }
+    for (int i = 1; i + 1 < argc; i += 2) {
+        if (strcmp(argv[i], "--potrosac") != 0 && strcmp(argv[i], "--trag") != 0) {
+            continue;
+        }
+        h = CreateFileA(argv[i + 1], 0, deljenje, nullptr, OPEN_EXISTING, 0, nullptr);
+        if (h == INVALID_HANDLE_VALUE) {
+            return false;
+        }
+        BY_HANDLE_FILE_INFORMATION ulaz = {};
+        const bool ok = GetFileInformationByHandle(h, &ulaz) != 0;
+        CloseHandle(h);
+        if (!ok || (ulaz.dwVolumeSerialNumber == cilj.dwVolumeSerialNumber &&
+                    ulaz.nFileIndexHigh == cilj.nFileIndexHigh &&
+                    ulaz.nFileIndexLow == cilj.nFileIndexLow)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 /// Učitava sve fajlove navedene u argumentima.
 bool Ucitaj(Putanje* p, int argc, char** argv)
 {
@@ -135,6 +176,10 @@ bool Ucitaj(Putanje* p, int argc, char** argv)
 /// Ispisuje i upisuje sve što je traženo. Vraća izlazni kod.
 int Prikazi(const Putanje* p, const Argumenti* a)
 {
+    if (p->stari_trag) {
+        fprintf(stderr, "Upozorenje: stari trag bez odgovor_req_id ne dokazuje da je "
+                        "odobrenje zavisilo od odgovora roditelja.\n");
+    }
     if (!Putanje_IspisiIzvestaj(stdout, p)) {
         fprintf(stderr, "Greska: nema memorije za izvestaj\n");
         return 1;
@@ -180,8 +225,14 @@ int main(int argc, char** argv)
     }
     int izlaz = 1;
     if (Ucitaj(&p, argc, argv)) {
-        Putanje_Odredi(&p);
-        izlaz = Prikazi(&p, &a);
+        const char* greska = Putanje_Odredi(&p);
+        if (greska != nullptr) {
+            fprintf(stderr, "Greska: %s\n", greska);
+        } else if (!OdvojenIzlaz(argc, argv, a.izlaz)) {
+            fprintf(stderr, "Greska: izlaz se poklapa sa ulazom ili se ne moze proveriti\n");
+        } else {
+            izlaz = Prikazi(&p, &a);
+        }
     }
     Putanje_Oslobodi(&p);
     return izlaz;

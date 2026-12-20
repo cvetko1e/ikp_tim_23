@@ -40,13 +40,15 @@ bool Trag_Sacuvaj(const Trag* t, uint32_t id_cvora, const char* putanja)
     if (fopen_s(&f, putanja, "w") != 0) {
         return false;
     }
-    fprintf(f, "vreme_ms,cvor,posiljalac,req_id,snaga_w,odluka,razlog,up_req_id,cekao\n");
+    fprintf(f, "vreme_ms,cvor,posiljalac,req_id,snaga_w,odluka,razlog,up_req_id,cekao,"
+               "odgovor_req_id\n");
     for (uint32_t i = 0; i < t->broj; ++i) {
         const ZapisTraga* z = &t->zapisi[i];
-        fprintf(f, "%llu,%u,%u,%u,%u,%s,%s,%u,%d\n", static_cast<unsigned long long>(z->vreme_ms),
-                id_cvora, z->id_posiljaoca, z->req_id, z->snaga,
+        fprintf(f, "%llu,%u,%u,%u,%u,%s,%s,%u,%d,%u\n",
+                static_cast<unsigned long long>(z->vreme_ms), id_cvora, z->id_posiljaoca,
+                z->req_id, z->snaga,
                 z->razlog == Razlog::OK ? "odobreno" : "odbijeno", Razlog_Ime(z->razlog),
-                z->up_req_id, z->cekao ? 1 : 0);
+                z->up_req_id, z->cekao ? 1 : 0, z->odgovor_req_id);
     }
     const bool upisano = ferror(f) == 0;
     return fclose(f) == 0 && upisano;

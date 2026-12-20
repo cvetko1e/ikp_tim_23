@@ -7,12 +7,16 @@
  *
  * Spajanje: zahtev uređaja je u tragu ulaznog agregatora pod (id uređaja, req_id). Ako je taj
  * čvor poslao upit, upit je u tragu roditelja pod (id čvora, up_req_id), i tako do korena. Izvor
- * ne vodi trag, pa se zna samo da je koren za taj zahtev poslao upit Izvoru.
+ * ne vodi trag, pa se njegovo odobrenje vidi samo iz traga korena (odgovor_req_id).
  *
- * Putanja je dokazana samo ako su svi zapisi nađeni, ako su svi „odobreno“ i ako se vremena slažu:
- * roditelj je odlučio posle slanja zahteva, a najkasnije kada i dete. Vreme je GetTickCount64, pa
- * svi programi moraju da rade na istom računaru. Po vremenu se razlikuju i zapisi sa istim
- * ključem, jer uređaji u svakom krugu testa (--krugova) broje req_id od 1.
+ * Poslat upit nije dovoljan: zahtev za to vreme može da dobije snagu koju je vratio drugi klijent
+ * ili odgovor na drugi upit (grupa DRUGA_SNAGA). Zato svaki čvor koji je poslao upit mora da odobri
+ * zahtev baš pri obradi odgovora na taj upit: odgovor_req_id je jednak up_req_id.
+ *
+ * Svi zapisi moraju da budu nađeni i „odobreno“, a vremena da se slažu: roditelj odlučuje posle
+ * slanja zahteva, a najkasnije kada i dete. Vreme je GetTickCount64, pa svi programi moraju da rade
+ * na istom računaru. Po vremenu se razlikuju i zapisi sa istim ključem, jer uređaji u svakom krugu
+ * testa (--krugova) broje req_id od 1.
  *
  * Nije bezbedno za istovremeni pristup iz više niti.
  */
@@ -30,16 +34,17 @@ enum class GrupaPutanje : uint8_t {
     LOKALNO     = 0,  ///< odobrio ulazni agregator iz svog H, bez čekanja
     MEDJUCVOR   = 1,  ///< odobrio čvor između ulaznog i korena
     KOREN       = 2,  ///< odobrio koren iz svog H
-    IZVOR       = 3,  ///< i koren je morao da pošalje upit, Izvoru
+    IZVOR       = 3,  ///< i koren je morao da pošalje upit, a Izvor ga je odobrio
     POKRIVEN    = 4,  ///< čekao je snagu iz ranijeg upita ili RELEASE-a, pa nov upit nije poslat
-    BEZ_PUTANJE = 5,  ///< odobren, ali zapisi nedostaju ili se ne slažu
-    ODBIJEN     = 6,
-    ISTEKAO     = 7,  ///< odbijen sa razlogom ROK
-    IZGUBLJEN   = 8,  ///< uređaj nije dobio odgovor na vreme
-    PREKINUT    = 9   ///< veza je pukla ili je počelo gašenje pre odgovora
+    DRUGA_SNAGA = 5,  ///< upit je poslat, ali je zahtev odobren iz druge snage pre odgovora na njega
+    BEZ_PUTANJE = 6,  ///< odobren, ali zapisi nedostaju ili se ne slažu
+    ODBIJEN     = 7,
+    ISTEKAO     = 8,  ///< odbijen sa razlogom ROK
+    IZGUBLJEN   = 9,  ///< uređaj nije dobio odgovor na vreme
+    PREKINUT    = 10  ///< veza je pukla ili je počelo gašenje pre odgovora
 };
 
-constexpr uint32_t BROJ_GRUPA = 10;
+constexpr uint32_t BROJ_GRUPA = 11;
 
 /// Ime grupe za ispis i CSV, npr. "koren". Za nepoznatu vrednost vraća "?".
 const char* Grupa_Ime(GrupaPutanje grupa);
@@ -54,6 +59,7 @@ struct ZapisCvora {
     Razlog   razlog;      ///< OK = odobreno
     uint32_t up_req_id;   ///< 0 ako upit nije poslat
     bool     cekao;
+    uint32_t odgovor_req_id;  ///< odgovor pri čijoj obradi je odobren; 0 = drugi događaj
     uint32_t sledeci;     ///< redni broj (od 1) prethodno dodatog zapisa sa istim ključem; 0 = nema
 };
 
@@ -76,6 +82,7 @@ struct ZahtevUredjaja {
 
 struct Putanje {
     uint32_t        koren_id;
+    bool            stari_trag;  ///< učitan je i trag u starom formatu, bez odgovor_req_id
     ZapisCvora*     zapisi;
     uint32_t        br_zapisa;
     uint32_t        kap_zapisa;
@@ -105,7 +112,9 @@ bool Putanje_UcitajTrag(Putanje* p, const char* putanja, char* greska, size_t ka
 bool Putanje_UcitajPotrosac(Putanje* p, const char* putanja, char* greska, size_t kap);
 
 /// Određuje putanju i grupu svih zahteva. Poziva se kada su svi fajlovi učitani.
-void Putanje_Odredi(Putanje* p);
+/// Vraća nullptr za uspeh ili opis greške (ponovljen zahtev, nema memorije). Izveštaj važi samo
+/// posle uspešnog poziva.
+const char* Putanje_Odredi(Putanje* p);
 
 /// Id ulaznog agregatora, ili 0 ako njegov zapis nije nađen.
 uint32_t Putanje_UlazniCvor(const Putanje* p, const ZahtevUredjaja* zahtev);

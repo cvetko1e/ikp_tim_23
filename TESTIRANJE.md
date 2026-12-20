@@ -6,7 +6,7 @@ nisu ovde.
 
 ## Uslovi
 
-- **Kod:** A7 (`98d606d`) spojen sa K11 (`b550aa2`), v142 Release x64.
+- **Kod:** A7 sa kolonom `odgovor_req_id` u tragu, spojen sa K11 (`b550aa2`), v142 Release x64.
 - **Računar:** Intel Core i5-10400F (12 logičkih procesora), 16 GB, Windows 10 Home (19045). Svi programi su na istom računaru, preko 127.0.0.1.
 - **Ponavljanja:** svaki urađen scenario T4 je pokrenut tri puta, sa istim ishodom. Za vremena je
   naveden opseg iz sva tri pokretanja. Merenje sa 10.000 zahteva je pokrenuto jednom.
@@ -24,13 +24,13 @@ ID-jevi: 1 je koren, 2 Region 1, 3 Region 2, 4 Podregion (ispod Regiona 2). Ure�
 | T4-A1 | zatim 80 kW, a H = 60, U = 0 | naviše ide samo deficit od 20 kW | `OK`, u tragu korena je upit od 20 kW | prolazi |
 | T4-A1 | zatim 120 kW, više od B | `BUDZET`, bez upita | `BUDZET`, `up_req_id` = 0 | prolazi |
 | T4-A2 | Izvor → 1 → 2, prag 0. Uređaj drži 50 kW, pa šalje RELEASE | dodela na Izvoru 50, pa 0 | 50,000, pa 0,000 kW | prolazi |
-| T4-A2 | Uređaj drži 100 kW = B, a Potrošač se nasilno ugasi | snaga ostaje u U, pa je drugi dobija tek posle 2 s | do tada `BUDZET`, ponovo odobrena posle 2,03–2,11 s | prolazi |
-| T4-A3 | Izvor → 1 → 2 → 3 → 4, svaki ispod prethodnog. Izvor kasni 6 s, rok uređaja je 5 s | odbijanje posle oko 4,1 s, pre roka na svakom nivou | 4,16–4,19 s; koren `ROK`, ostali i uređaj `ODOZGO` | prolazi |
+| T4-A2 | Uređaj drži 100 kW = B, a Potrošač se nasilno ugasi | snaga ostaje u U, pa je drugi dobija tek posle 2 s | do tada `BUDZET`, ponovo odobrena posle 2,02–2,05 s | prolazi |
+| T4-A3 | Izvor → 1 → 2 → 3 → 4, svaki ispod prethodnog. Izvor kasni 6 s, rok uređaja je 5 s | odbijanje posle oko 4,1 s, pre roka na svakom nivou | 4,19 s; koren `ROK`, ostali i uređaj `ODOZGO` | prolazi |
 | T4-A3 | isti zahtev, odobrenje Izvora stiže posle isteka | snaga se vraća, H se ne uvećava | dodela na Izvoru 50, pa 0 kW; jedan istekao upit | prolazi |
 | T4-A4 | Celo stablo, Region 2 se nasilno ugasi, pa ponovo pokrene | Region 2 i Podregion su nedostupni, pa se vraćaju bez duplikata | oznaka `NEDOSTUPAN` na oba, posle povratka svaki čvor tačno jednom | prolazi |
 | T4-A5 | 40 uređaja na obe grane, Izvor se nasilno ugasi usred rada i pokrene ponovo | stare poruke ne menjaju stanje, H deteta je jednako dodeli | 0 prekršaja, 0 grešaka protokola, dodele jednake na svim vezama | prolazi |
-| T4-Z | Region 1 drži svih 100 kW korena i **uredno** se ugasi, a Region 2 traži 100 kW | nema preklapanja | Region 2 dobija snagu 2,03–2,09 s pošto je uređaj prestao da je koristi | prolazi |
-| T4-Z | isto, ali se Region 1 **nasilno** ugasi | nema preklapanja | 2,03–2,09 s | prolazi |
+| T4-Z | Region 1 drži svih 100 kW korena i **uredno** se ugasi, a Region 2 traži 100 kW | nema preklapanja | Region 2 dobija snagu 2,02–2,03 s pošto je uređaj prestao da je koristi | prolazi |
+| T4-Z | isto, ali se Region 1 **nasilno** ugasi | nema preklapanja | 2,03–2,06 s | prolazi |
 | T4-Z | opoziv odložen preko 2 s | izmeriti trajanje preklapanja | | nije urađeno |
 | T4-K1 | 100 veza, više od 64 sa neposlatim podacima, spor klijent | | | popunjava Konstantin |
 | T4-K2 | dupli ID, poruka pre potvrde, ponovna veza i stari događaj | | | popunjava Konstantin |
@@ -50,14 +50,14 @@ dokazuju testovi bez soketa:
 ## Dodela roditelja i H deteta
 
 Celo stablo, budžeti iz `alati\stablo.bat` (600, 250, 300 i 200 kW), 100 uređaja po 100 zahteva od
-1 do 20 kW. Svih 10.000 zahteva je dobilo odgovor (3.443 odobreno, 6.557 odbijeno), bez izgubljenih
+1 do 20 kW. Svih 10.000 zahteva je dobilo odgovor (3.535 odobreno, 6.465 odbijeno), bez izgubljenih
 i duplih. Prikaz Izvora posle smirivanja:
 
 | Roditelj | Dodeljeno deci | H dece | Slaže se |
 |-|-|-|-|
-| Izvor | 120,035 kW | koren 120,035 | da |
-| Koren | U = 120,035 kW | Region 1 19,042 + Region 2 100,993 | da |
-| Region 2 | U = 37,033 kW | Podregion 37,033 | da |
+| Izvor | 38,714 kW | koren 38,714 | da |
+| Koren | U = 38,714 kW | Region 1 26,786 + Region 2 11,928 | da |
+| Region 2 | U = 11,928 kW | Podregion 11,928 | da |
 
 Na svim čvorovima je R = W = 0, a na Regionu 1 i Podregionu U = 0. Prekršaja budžeta nema. Isto
 slaganje je dobijeno i posle pada Izvora pod opterećenjem (T4-A5), u sva tri pokretanja.
@@ -65,17 +65,29 @@ slaganje je dobijeno i posle pada Izvora pod opterećenjem (T4-A5), u sva tri po
 ## Trag jednog zahteva
 
 Iz istog merenja, `Putanje.exe ... --zahtev 1051:1`. Zahtev je prošao sve nivoe i dobio odgovor za
-4,065 ms:
+2,699 ms:
 
-| Čvor | Pošiljalac | req_id | Snaga | Odluka | up_req_id |
-|-|-|-|-|-|-|
-| 4 (Podregion) | uređaj 1051 | 1 | 12,337 kW | odobreno | 6 |
-| 3 (Region 2) | 4 | 6 | 12,337 kW | odobreno | 6 |
-| 1 (koren) | 3 | 6 | 12,337 kW | odobreno | 33 |
-| 0 (Izvor) | 1 | 33 | | Izvor ne vodi trag | |
+| Čvor | Pošiljalac | req_id | Snaga | Odluka | up_req_id | odgovor_req_id |
+|-|-|-|-|-|-|-|
+| 4 (Podregion) | uređaj 1051 | 1 | 12,337 kW | odobreno | 14 | 14 |
+| 3 (Region 2) | 4 | 14 | 12,337 kW | odobreno | 14 | 14 |
+| 1 (koren) | 3 | 14 | 12,337 kW | odobreno | 39 | 39 |
+| 0 (Izvor) | 1 | 39 | | Izvor ne vodi trag | | |
 
-`up_req_id` svakog čvora jednak je `req_id` u sledećem redu. Putanja je dokazana za svih 3.443
-odobrena zahteva iz ovog merenja (`bez_putanje` = 0).
+`up_req_id` svakog čvora jednak je `req_id` u sledećem redu, a `odgovor_req_id` potvrđuje da je
+zahtev odobren baš pri obradi tog odgovora.
+
+Raspodela svih 3.535 odobrenih zahteva iz ovog merenja:
+
+| Grupa | Zahteva |
+|-|-|
+| `lokalno` | 2.358 |
+| `medjucvor` | 86 |
+| `koren` | 146 |
+| `izvor` | 58 |
+| `pokriven` | 409 |
+| `druga_snaga` | 478 |
+| `bez_putanje` | 0 |
 
 ## Kako ponoviti
 

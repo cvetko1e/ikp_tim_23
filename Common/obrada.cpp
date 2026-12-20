@@ -250,21 +250,31 @@ static void ObradiRegister(Obrada* o, const Poruka* p, uint64_t sada_ms, Red* iz
     if (postojeci != nullptr && postojeci->iskljucen) {
         return;
     }
-    if (postojeci != nullptr || !IspravnaRegistracija(&p->telo.reg)) {
+    if (postojeci != nullptr) {
         PrekiniZbogGreske(o, postojeci, p->veza, sada_ms, izlaz);
         return;
     }
 
+    const bool ispravna = IspravnaRegistracija(&p->telo.reg);
     TrazeniId trazeni = {p->telo.reg.id, p->telo.reg.id == o->pod.id};
-    HashMap_Obidji(&o->klijenti, TraziId, &trazeni);
-    if (!trazeni.postoji) {
-        const Klijent k = {p->veza, p->telo.reg.tip_klijenta, p->telo.reg.id, 0, 0, false};
-        if (HashMap_Dodaj(&o->klijenti, p->veza.soket, &k) == nullptr) {
-            // Nema memorije: bez zapisa klijent ne može da radi, pa neka pokuša ponovo.
-            Poruka prekini = Poruka_Napravi(TipPoruke::PREKINI);
-            Posalji(izlaz, &prekini, p->veza);
-            return;
-        }
+    if (ispravna) {
+        HashMap_Obidji(&o->klijenti, TraziId, &trazeni);
+    }
+
+    // U ulaznom redu mogu već biti sledeći REGISTER i zahtevi iste veze.
+    // I odbijena veza ostaje u HM1 do DISCONNECT, bez dodele, brojanja i zauzimanja ID-ja.
+    const Klijent k = {p->veza, p->telo.reg.tip_klijenta, p->telo.reg.id, 0, 0,
+                       !ispravna || trazeni.postoji};
+    if (HashMap_Dodaj(&o->klijenti, p->veza.soket, &k) == nullptr) {
+        Poruka prekini = Poruka_Napravi(TipPoruke::PREKINI);
+        Posalji(izlaz, &prekini, p->veza);
+        return;
+    }
+    if (!ispravna) {
+        PrekiniZbogGreske(o, nullptr, p->veza, sada_ms, izlaz);
+        return;
+    }
+    if (!k.iskljucen) {
         ++(k.uloga == Uloga::UREDJAJ ? o->br_uredjaja : o->br_dece);
     }
 
@@ -296,7 +306,9 @@ static void ObradiRegisterAck(Obrada* o, const Poruka* p)
         o->parent_id = p->telo.ack.parent_id;
         o->stanje_roditelja = StanjeRegistracije::AKTIVNA;
     } else {
-        ++o->brojaci.odbijenih_registracija;  // roditelj zatim prekida vezu
+        ++o->brojaci.odbijenih_registracija;
+        // Novi ACK važi tek posle novog PARENT_UP. PARENT_DOWN i dalje prepoznaje ovu vezu.
+        o->stanje_roditelja = StanjeRegistracije::NEPOVEZAN;
     }
 }
 

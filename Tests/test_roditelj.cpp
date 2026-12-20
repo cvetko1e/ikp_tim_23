@@ -18,10 +18,10 @@ LONG64 Procitaj(volatile LONG64* broj)
     return InterlockedCompareExchange64(broj, 0, 0);
 }
 
-/// Čeka da nit završi traženi broj pokušaja ili predaja.
-bool Cekaj(volatile LONG64* broj, LONG64 cilj)
+/// Čeka da nit započne traženi broj pokušaja ili završi traženi broj predaja.
+bool Cekaj(volatile LONG64* broj, LONG64 cilj, DWORD ms = CEKANJE_MS)
 {
-    const uint64_t rok = GetTickCount64() + CEKANJE_MS;
+    const uint64_t rok = GetTickCount64() + ms;
     while (Procitaj(broj) < cilj) {
         if (GetTickCount64() >= rok) {
             return false;
@@ -144,6 +144,19 @@ struct Okruzenje {
         *id = reg.veza;
         return Prihvati();
     }
+
+    /// Prekida vezu na strani roditelja i odmah po prijemu PARENT_DOWN traži novu.
+    bool PrekiniIPonovoPovezi(const IdVeze& id)
+    {
+        Soket_Zatvori(&prihvacen);
+        Poruka dole;
+        if (Uzmi(&ulaz, &dole) != IshodReda::Preuzeto || dole.tip != TipPoruke::PARENT_DOWN ||
+            !IstaVeza(id, dole.veza)) {
+            return false;
+        }
+        Roditelj_PonovoPovezi(&r, &dole.veza);
+        return true;
+    }
 };
 
 /// Čeka da recv prijavi kraj veze ili grešku koja nije privremena.
@@ -246,16 +259,55 @@ TEST(Roditelj_PonovnoPovezivanje)
     PROVERI(o.ok && o.Pokreni());
     IdVeze prva;
     PROVERI(o.NovaVeza(&prva));
-    Soket_Zatvori(&o.prihvacen);
-    Poruka dole;
-    PROVERI(Uzmi(&o.ulaz, &dole) == IshodReda::Preuzeto);
-    PROVERI(dole.tip == TipPoruke::PARENT_DOWN && IstaVeza(prva, dole.veza));
-    Roditelj_PonovoPovezi(&o.r, &dole.veza);
+    PROVERI(o.PrekiniIPonovoPovezi(prva));
     IdVeze druga;
     PROVERI(o.NovaVeza(&druga));
     PROVERI(druga.broj > prva.broj);
     PROVERI(Cekaj(&o.r.povezivanja, 2));
     PROVERI_JEDNAKO(2, Procitaj(&o.r.pokusaja));
+}
+
+/// Ni posle trenutnog prekida nova veza ne sme da krene pre isteka razmaka (PODELA 5.1).
+TEST(Roditelj_RazmakIzmedjuPokusaja)
+{
+    Okruzenje o;
+    PROVERI(o.ok);
+    o.pod.pauza_ms = 400;
+    const uint64_t pocetak = GetTickCount64();
+    PROVERI(o.Pokreni());
+    IdVeze prva;
+    PROVERI(o.NovaVeza(&prva));
+    PROVERI(o.PrekiniIPonovoPovezi(prva));
+    PROVERI(Cekaj(&o.r.pokusaja, 2, 3000));
+    const uint64_t proslo = GetTickCount64() - pocetak;
+    PROVERI(proslo >= o.pod.pauza_ms - 30 && proslo <= 3000);
+    IdVeze druga;
+    PROVERI(o.NovaVeza(&druga));
+    PROVERI(druga.broj > prva.broj);
+}
+
+/// Gašenje prekida čekanje razmaka pre nego što počne drugi pokušaj.
+TEST(Roditelj_GasenjeTokomRazmaka)
+{
+    Okruzenje o;
+    PROVERI(o.ok);
+    o.pod.pauza_ms = 5000;
+    PROVERI(o.Pokreni());
+    IdVeze prva;
+    PROVERI(o.NovaVeza(&prva));
+    PROVERI(o.PrekiniIPonovoPovezi(prva));
+
+    // T_roditelj resetuje događaj `ponovo` kada preuzme zahtev, pre čekanja razmaka.
+    const uint64_t rok = GetTickCount64() + CEKANJE_MS;
+    while (WaitForSingleObject(o.r.ponovo, 0) != WAIT_TIMEOUT) {
+        PROVERI(GetTickCount64() < rok);
+        Sleep(1);
+    }
+    PROVERI(WaitForSingleObject(o.r.nit, 0) == WAIT_TIMEOUT);
+    const uint64_t pocetak = GetTickCount64();
+    Roditelj_Zaustavi(&o.r);
+    PROVERI(GetTickCount64() - pocetak < 300);
+    PROVERI_JEDNAKO(1, o.r.pokusaja);
 }
 
 /// Pogrešan broj i nula ne bude nit koja ima aktivnu vezu.

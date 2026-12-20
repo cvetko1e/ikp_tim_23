@@ -32,8 +32,9 @@ TEST(MapaVeza_PocetneKorpe)
     for (uint32_t i = 0; i < 4; ++i) {
         TestMapa t;
         PROVERI(MapaVeza_Inicijalizuj(&t.m, zahtev[i]));
-        PROVERI(t.m.korpe != nullptr);
-        PROVERI_JEDNAKO(ocekivano[i], t.m.broj_korpi);
+        PROVERI(t.m.mapa.korpe != nullptr);
+        PROVERI_JEDNAKO(ocekivano[i], t.m.mapa.broj_korpi);
+        PROVERI_JEDNAKO(sizeof(void*), t.m.mapa.velicina_vrednosti);
         PROVERI_JEDNAKO(0, MapaVeza_Broj(&t.m));
     }
 }
@@ -44,13 +45,17 @@ TEST(MapaVeza_BezKorpi)
     TestMapa t;
     int v = 1;
     PROVERI(!MapaVeza_Inicijalizuj(&t.m, UINT32_MAX));
-    PROVERI(t.m.korpe == nullptr);
-    PROVERI_JEDNAKO(0, t.m.broj_korpi);
+    PROVERI(!MapaVeza_Dodaj(&t.m, 4, &v));
+    PROVERI(t.m.mapa.korpe == nullptr);
+    PROVERI_JEDNAKO(0, t.m.mapa.broj_korpi);
     PROVERI_JEDNAKO(0, MapaVeza_Broj(&t.m));
     PROVERI(MapaVeza_Nadji(&t.m, 4) == nullptr);
     PROVERI(MapaVeza_Ukloni(&t.m, 4) == nullptr);
+    MapaVeza_Oslobodi(&t.m);
+
+    PROVERI(MapaVeza_Inicijalizuj(&t.m, 8));
     PROVERI(MapaVeza_Dodaj(&t.m, 4, &v));
-    PROVERI_JEDNAKO(8, t.m.broj_korpi);
+    PROVERI_JEDNAKO(8, t.m.mapa.broj_korpi);
     PROVERI(MapaVeza_Nadji(&t.m, 4) == &v);
 }
 
@@ -73,8 +78,8 @@ TEST(MapaVeza_DodavanjeIUklanjanje)
     PROVERI_JEDNAKO(0, MapaVeza_Broj(m));
     MapaVeza_Oslobodi(m);
     MapaVeza_Oslobodi(m);
-    PROVERI(m->korpe == nullptr);
-    PROVERI_JEDNAKO(0, m->broj_korpi);
+    PROVERI(m->mapa.korpe == nullptr);
+    PROVERI_JEDNAKO(0, m->mapa.broj_korpi);
 }
 
 /// Ključevi sa istih donjih 32 bita moraju biti različiti.
@@ -83,7 +88,7 @@ TEST(MapaVeza_VisokiBitovi)
     TestMapa t;
     int v[3] = {};
     const SOCKET a = static_cast<SOCKET>(0x100000004ULL);
-    const SOCKET b = static_cast<SOCKET>(0x200000004ULL);
+    const SOCKET b = static_cast<SOCKET>(0x8000000100000004ULL);
     PROVERI(MapaVeza_Inicijalizuj(&t.m, 8));
     PROVERI(MapaVeza_Dodaj(&t.m, 4, &v[0]));
     PROVERI(MapaVeza_Dodaj(&t.m, a, &v[1]));
@@ -110,7 +115,7 @@ TEST(MapaVeza_DesetHiljadaSoketa)
         if ((i + 1) * 4 > korpi * 3) {
             korpi *= 2;
         }
-        PROVERI_JEDNAKO(korpi, m->broj_korpi);
+        PROVERI_JEDNAKO(korpi, m->mapa.broj_korpi);
     }
     for (uint32_t i = 0; i < 10000; ++i) {
         PROVERI(MapaVeza_Nadji(m, Soket(i)) == &vrednosti[i]);
@@ -131,21 +136,24 @@ TEST(MapaVeza_Kolizije)
     MapaVeza* m = &t.m;
     int v[5] = {};
     PROVERI(MapaVeza_Inicijalizuj(m, 8));
-    for (uint32_t i = 0; i < 512 && m->broj < 5; ++i) {
-        int* vrednost = &v[m->broj];
+    // A1 umeće na početak lanca. Pet elemenata ne pokreće proširenje sa osam korpi.
+    for (uint32_t i = 0; i < 512 && MapaVeza_Broj(m) < 5; ++i) {
+        int* vrednost = &v[MapaVeza_Broj(m)];
         PROVERI(MapaVeza_Dodaj(m, Soket(i), vrednost));
-        if (m->korpe[0] == nullptr || m->korpe[0]->kljuc != Soket(i)) {
+        const HashMapCvor* prvi = m->mapa.korpe[0];
+        if (prvi == nullptr || prvi->kljuc != Soket(i)) {
             PROVERI(MapaVeza_Ukloni(m, Soket(i)) == vrednost);
         }
     }
     PROVERI_JEDNAKO(5, MapaVeza_Broj(m));
     SOCKET kljucevi[5] = {};
-    MapaVezaCvor* c = m->korpe[0];
+    const HashMapCvor* c = m->mapa.korpe[0];
     for (uint32_t i = 0; i < 5; ++i) {
         PROVERI(c != nullptr);
-        kljucevi[i] = c->kljuc;
+        kljucevi[i] = static_cast<SOCKET>(c->kljuc);
         c = c->sledeci;
     }
+    PROVERI(c == nullptr);
     PROVERI(MapaVeza_Ukloni(m, kljucevi[0]) == &v[4]);
     PROVERI(MapaVeza_Ukloni(m, kljucevi[2]) == &v[2]);
     PROVERI(MapaVeza_Ukloni(m, kljucevi[4]) == &v[0]);

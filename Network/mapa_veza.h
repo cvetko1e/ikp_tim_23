@@ -1,33 +1,21 @@
 #pragma once
 /**
  * @file mapa_veza.h
- * Mapa soket → podaci veze za T_send (K8). Hash mapa sa ulančavanjem: niz korpi, u svakoj
- * jednostruko spregnuta lista čvorova. Kada broj elemenata pređe 0,75 · broj korpi, broj korpi
- * se udvostručuje (rehash).
+ * Mapa soket → podaci veze (K8). Zasebna instanca generičke mape HashMap (A1) koju koristi
+ * samo T_send (PODELA_RADA, odeljak 3).
  *
- * PRIVREMENO: PODELA_RADA (odeljak 3) predviđa da K8 koristi zasebnu instancu Aleksine
- * generičke HashMap (A1). Dok A1 nije u repozitorijumu, T_send koristi ovu mapu. Interfejs je
- * namerno uzak, da bi se kasnije implementacija zamenila mapom iz A1 bez izmena u T_send.
+ * Ključ je vrednost soketa, jedinstvena među otvorenim vezama. Ako Windows posle zatvaranja
+ * dodeli isti handle novoj vezi, T_send ponovo koristi postojeći zapis (slanje.h).
+ * Mapa čuva kopiju pokazivača. Podatke veze ne poseduje, ne čita ih i ne oslobađa.
  *
- * Ključ je vrednost soketa. Windows ne dodeljuje isti handle novoj vezi dok se stari ne zatvori,
- * a T_send zatvara soket tek posle uklanjanja iz mape, pa je ključ jedinstven dok je u mapi.
- * Mapa ne poseduje vrednosti: ne oslobađa ih i ne čita ih.
- *
- * Nije bezbedna za istovremeni pristup iz više niti: koristi je samo T_send.
+ * Nije bezbedna za istovremeni pristup iz više niti.
  */
 
 #include "platforma.h"
-
-struct MapaVezaCvor {
-    SOCKET        kljuc;
-    void*         vrednost;
-    MapaVezaCvor* sledeci;
-};
+#include "hashmap.h"
 
 struct MapaVeza {
-    MapaVezaCvor** korpe;      ///< niz dužine broj_korpi (stepen dvojke) ili nullptr
-    uint32_t       broj_korpi;
-    uint32_t       broj;       ///< broj elemenata
+    HashMap mapa;
 };
 
 /// Priprema praznu mapu sa najmanje `pocetno_korpi` korpi (zaokruženo naviše na stepen dvojke,
@@ -41,9 +29,9 @@ void MapaVeza_Oslobodi(MapaVeza* m);
 /// Vrednost za ključ, ili nullptr ako ga nema.
 void* MapaVeza_Nadji(const MapaVeza* m, SOCKET kljuc);
 
-/// Dodaje par. Vraća false ako ključ već postoji, ako je vrednost nullptr ili ako alokacija
-/// čvora ne uspe; tada se mapa ne menja. Ako ne uspe samo proširenje niza korpi, par se ipak
-/// dodaje u postojeće korpe i vraća se true.
+/// Dodaje par. Vraća false ako mapa nije inicijalizovana, ključ već postoji, vrednost je
+/// nullptr ili alokacija čvora ne uspe. Tada se mapa ne menja. Ako ne uspe samo proširenje
+/// niza korpi, par se ipak dodaje u postojeće korpe i vraća se true.
 bool MapaVeza_Dodaj(MapaVeza* m, SOCKET kljuc, void* vrednost);
 
 /// Uklanja ključ i vraća njegovu vrednost, ili nullptr ako ga nema.

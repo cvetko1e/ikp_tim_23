@@ -5,6 +5,7 @@
  * (do tri decimale), a čuva u vatima. ID-jevi moraju biti u opsezima iz konstante.h.
  *
  *   Agregator.exe --id N --port P --budzet KW --roditelj IP:PORT [--prag-viska PROCENAT]
+ *                 [--trag PUTANJA] [--trag-najvise N]
  *   Izvor.exe     --port P --ukupno KW [--kasnjenje-ms N]
  *   Potrosac.exe  --agregator IP:PORT [--agregator2 IP:PORT] --prvi-id N [--uredjaja N]
  *                 [--zahteva N] [--snaga KWmin-KWmax] [--zadrzavanje-ms N] [--rok-ms N]
@@ -27,6 +28,8 @@ struct KonfigAgregatora {
     SnagaW       budzet;               ///< B
     AdresaIpPort roditelj;             ///< nadređeni agregator ili Izvor
     uint32_t     prag_viska_procenat;  ///< 0–100; 0 = odmah vraća sav višak (stress test 2)
+    char         trag[260];            ///< CSV traga zahteva za T2 (A4); prazno = bez traga
+    uint32_t     trag_najvise;         ///< koliko zahteva trag pamti (samo uz trag)
 };
 
 struct KonfigIzvora {

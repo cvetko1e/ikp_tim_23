@@ -14,8 +14,9 @@
  *    red pre prve poruke sa te veze, pa T_obrada uvek prvo vidi PARENT_UP, a roditelj prvo REGISTER.
  *    Ako predaja ne uspe, nit ne zatvara soket sama, jer je REGISTER već u izlaznom redu: stavlja
  *    ZATVORI za tu vezu (zatvara ga T_send) i posle pauza_ms pokušava ponovo.
- * 5. Nit čeka da je T_obrada pozove Roditelj_PonovoPovezi za tu vezu (posle PARENT_DOWN), ili
- *    da se zaustavi. Na poziv odmah počinje novi pokušaj (korak 1).
+ * 5. Nit čeka da T_obrada pozove Roditelj_PonovoPovezi za tu vezu (posle PARENT_DOWN) ili
+ *    da se nit zaustavi. Između početaka dva pokušaja mora proći najmanje pauza_ms (1 s po
+ *    PODELA 5.1), pa na poziv čeka samo preostalo vreme pre povratka na korak 1.
  *
  * Ako izlazni red odbije REGISTER, ništa za tu vezu nije objavljeno, pa nit sama zatvara soket.
  * Ako je red zatvoren (gašenje ili T_obrada više ne radi), nit izlazi; inače (nema memorije)
@@ -25,8 +26,8 @@
  * soket i izlazi.
  *
  * Gašenje (PODELA 5.5, korak 1): Roditelj_Zaustavi postavlja stop event i čeka nit. Čekanje
- * pauze i čekanje na Roditelj_PonovoPovezi prekidaju se odmah; connect u toku traje najviše
- * connect_ms. Veza predata T_io ostaje T_io i T_send-u.
+ * pauze, razmaka i poziva Roditelj_PonovoPovezi prekida se odmah. Pokrenuti connect traje
+ * najviše connect_ms. Veza predata T_io ostaje T_io i T_send-u.
  */
 
 #include "konfig.h"
@@ -36,7 +37,7 @@ struct RoditeljPodesavanja {
     AdresaIpPort adresa;      ///< roditelj: agregator ili Izvor
     uint32_t     id;          ///< ID ovog čvora (u REGISTER)
     SnagaW       budzet;      ///< B ovog čvora (u REGISTER)
-    uint32_t     pauza_ms;    ///< pauza između neuspelih pokušaja (Konst::POVEZIVANJE_PAUZA_MS)
+    uint32_t     pauza_ms;    ///< najmanji razmak između početaka pokušaja i pauza posle neuspeha
     uint32_t     connect_ms;  ///< najduže čekanje jednog connect-a
 };
 
@@ -66,10 +67,10 @@ RoditeljPodesavanja Roditelj_Podrazumevano();
 /// id 0 ili budžet 0) ili grešci; tada je Roditelj_Zaustavi bezbedan.
 bool Roditelj_Pokreni(Roditelj* r, Mreza* mreza, Red* izlaz, const RoditeljPodesavanja* pod);
 
-/// Poziva T_obrada posle obrade PARENT_DOWN (i ZATVORI za tu vezu): nit odmah pokušava novu
-/// vezu. Pauzu pre poziva bira T_obrada (A5 čeka 2 s, vidi cvor.h). `stara` je IdVeze iz
-/// PARENT_DOWN. Poziv za vezu koja nije trenutna (poređenje soketa i
-/// broja; npr. zakasneli PARENT_DOWN starije veze ili veza čija predaja nije uspela) nema
+/// Poziva T_obrada posle obrade PARENT_DOWN (i ZATVORI za tu vezu). T_obrada bira kada će
+/// zatražiti novu vezu (A5 čeka 2 s), a T_roditelj poštuje razmak iz koraka 5.
+/// `stara` je IdVeze iz PARENT_DOWN. Poziv za vezu koja nije trenutna (poređenje soketa i
+/// broja, npr. zakasneli PARENT_DOWN starije veze ili veza čija predaja nije uspela) nema
 /// efekta, pa ne može da otvori drugu vezu ka roditelju dok prva radi. Bezbedno iz bilo koje
 /// niti, i nad nuliranom strukturom pre Roditelj_Pokreni.
 void Roditelj_PonovoPovezi(Roditelj* r, const IdVeze* stara);

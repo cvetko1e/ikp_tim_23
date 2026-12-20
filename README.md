@@ -8,10 +8,11 @@ su u dokumentu PODELA_RADA.
 | Folder | Vrsta | Sadržaj |
 |-|-|-|
 | `Common/` | statička biblioteka | zajednički tipovi i konstante, konfiguracija, strukture podataka (kružni bafer, red, ...), T_tajmer (K9) |
-| `Network/` | statička biblioteka | protokol (serijalizacija poruka), soketi i buđenje (K6), T_accept i T_io (K7), T_send (K8), T_roditelj i životni ciklus čvora (K9), nit uređaja i izveštaj Potrošača (K10) |
+| `Network/` | statička biblioteka | protokol (serijalizacija poruka), soketi i buđenje (K6), T_accept i T_io (K7), T_send (K8), T_roditelj i životni ciklus čvora (K9), nit uređaja i izveštaj Potrošača (K10), spajanje traga za stress test 2 (A7) |
 | `Agregator/` | program | isti `.exe` za koren, region i podregion |
 | `Izvor/` | program | Data destination, priključen na koren |
 | `Potrosac/` | program | simulator uređaja (Data source) |
+| `Putanje/` | program | alat za stress test 2: spaja CSV Potrošača sa tragovima čvorova (A7) |
 | `Tests/` | program | testovi svih struktura podataka i modula |
 | `alati/` | skripte | `build_mingw.sh` za brzu proveru bez Visual Studio-a |
 
@@ -73,6 +74,38 @@ je agregator prekinuo vezu svakom uređaju:
 
 ```
 Potrosac.exe --agregator 127.0.0.1:6002 --prvi-id 9000 --zahteva 10000 --spor
+```
+
+## Stress test 2: program Putanje
+
+Za svaki odobren zahtev utvrđuje ko ga je odobrio i posebno računa kašnjenje po ulaznom
+agregatoru, grupi i dubini (p50, p95, p99, max). Ulaz su CSV Potrošača (`--csv`) i trag svakog
+agregatora kroz koji zahtev prolazi (`Trag_Sacuvaj`, upisuje se pri gašenju čvora).
+
+```
+Putanje.exe --koren ID --potrosac CSV [--potrosac CSV ...] --trag CSV [--trag CSV ...]
+            [--izlaz CSV] [--zahtev UREDJAJ:REQ_ID] [--cilj lokalno|koren|izvor] [--najmanje N]
+```
+
+| Grupa | Značenje |
+|-|-|
+| `lokalno` | odobrio ulazni agregator iz svog H |
+| `koren` | upit je stigao do korena i koren ga je odobrio iz svog H |
+| `izvor` | i koren je poslao upit Izvoru |
+| `medjucvor` | odobrio čvor između ulaznog i korena |
+| `pokriven` | čekao je snagu iz ranijeg upita ili RELEASE-a, pa svoj upit nije poslat |
+| `bez_putanje` | odobren, ali zapisi nedostaju ili se ne slažu |
+
+Odbijeni, istekli, izgubljeni i prekinuti zahtevi se broje posebno i ne ulaze u kašnjenje. Svi
+programi moraju da rade na istom računaru, jer se zapisi porede i po vremenu (`GetTickCount64`).
+
+Uz `--cilj` izlazni kod je 3 ako neki ulazni agregator nema bar `--najmanje` uzoraka u toj grupi
+ili ako nedostaje ulazni zapis nekog odobrenog zahteva, pa merenje treba ponoviti. Pod opterećenjem je `pokriven` očekivano najveća grupa, jer zahtevi
+tada čekaju snagu iz ranijih upita. `--zahtev` ispisuje trag jednog zahteva kroz sve nivoe:
+
+```
+Putanje.exe --koren 1 --potrosac t2.csv --trag cvor1.csv --trag cvor2.csv --cilj koren --najmanje 100
+Putanje.exe --koren 1 --potrosac t2.csv --trag cvor1.csv --trag cvor2.csv --zahtev 1001:50
 ```
 
 ## Build

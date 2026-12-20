@@ -355,8 +355,11 @@ TEST(Obrada_RokUpita)
 
     p.telo.req.req_id = 2;
     Obrada_Obradi(&c.o, &p, T0 + 5001, &c.izlaz);
+    // Prvo se odbijaju raniji zahtevi, kojima je rok takođe prošao, pa tek onda novi.
+    PROVERI(Odgovoreno(&c, UREDJAJ_A, 2, Razlog::ROK, 0));
+    PROVERI(Odgovoreno(&c, UREDJAJ_B, 1, Razlog::ROK, 0));
     PROVERI(Odgovoreno(&c, UREDJAJ_B, 2, Razlog::ROK, 0));
-    PROVERI(Stanje(&c, 0, 0, 3000, 3000));
+    PROVERI(Stanje(&c, 0, 0, 0, 0));
     Oslobodi(&c);
 }
 
@@ -373,11 +376,11 @@ TEST(Obrada_RokPreOdobrenja)
     c.sada = T0 + 1001;
     Odgovor(&c, 1, 10000);
     PROVERI(Odgovoreno(&c, UREDJAJ_A, 1, Razlog::ROK, 0));
-    PROVERI(Odgovoreno(&c, UREDJAJ_B, 1, Razlog::OK, 5000));
-    PROVERI(Vraceno(&c, 5000));
-    PROVERI(Stanje(&c, 5000, 5000, 5000, 0));
+    PROVERI(Vraceno(&c, 10000));  // ceo zakasneli iznos ide odmah roditelju
+    PROVERI(Prazan(&c));
+    PROVERI(Stanje(&c, 0, 0, 5000, 5000));
     Odgovor(&c, 2, 5000);
-    PROVERI(Vraceno(&c, 5000));
+    PROVERI(Odgovoreno(&c, UREDJAJ_B, 1, Razlog::OK, 5000));
     PROVERI(Stanje(&c, 5000, 5000, 0, 0));
 
     // Tačno na isteku roka odobrenje još važi.

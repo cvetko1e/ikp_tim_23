@@ -88,6 +88,8 @@ struct Obrada {
     HashMap            upiti;       ///< HM3: up_req_id → UpitNavise
     Lista              cekanje;     ///< ZahtevKlijenta, od najstarijeg
     Karantin           karantin;    ///< snaga prekinutih veza, uračunata u U
+    uint64_t           rezerva_karantina;  ///< iznos u U za koji nije bilo memorije u redu
+    uint64_t           rezerva_do_ms;      ///< istek poslednjeg takvog iznosa
     IdVeze             roditelj;
     StanjeRegistracije stanje_roditelja;
     uint32_t           parent_id;          ///< iz REGISTER_ACK; važi dok je veza AKTIVNA

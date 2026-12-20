@@ -87,6 +87,48 @@ TEST(Prekidi_ZakasneloOdobrenje)
     Oslobodi(&c);
 }
 
+/// Kasni odgovor ispod praga mora se vratiti u celosti i pre narednog TICK-a.
+TEST(Prekidi_OdgovorIzmedjuTickova)
+{
+    Ispitni c;
+    PROVERI(PripremiPovezan(&c, 100000, 30));
+    DajSnagu(&c, UREDJAJ_B, 1, 5000);
+    Zatrazi(&c, UREDJAJ_A, 1, 10000, 1000);
+    PROVERI(Upitano(&c, 2, 10000, 700));
+    Tick(&c, T0 + 1000);
+    c.sada = T0 + 1001;
+    Odgovor(&c, 2, 10000);
+    PROVERI(Odgovoreno(&c, UREDJAJ_A, 1, Razlog::ROK, 0));
+    PROVERI(Vraceno(&c, 10000));
+    PROVERI(Stanje(&c, 5000, 5000, 0, 0));
+    Tick(&c, T0 + 1100);
+    Odgovor(&c, 2, 10000);
+    PROVERI(Prazan(&c));
+    PROVERI_JEDNAKO(1, c.o.brojaci.isteklih_upita);
+    PROVERI_JEDNAKO(1, c.o.brojaci.gresaka_protokola);
+    PROVERI_JEDNAKO(0, HashMap_Broj(&c.o.upiti));
+    Oslobodi(&c);
+}
+
+/// Ako je A otišao, B ne sme koristiti odgovor na istekli upit za A.
+TEST(Prekidi_TudjiUpitIzmedjuTickova)
+{
+    Ispitni c;
+    PROVERI(PripremiPovezan(&c, 100000, 30));
+    Zatrazi(&c, UREDJAJ_A, 1, 10000, 1000);
+    Dogadjaj(&c, TipPoruke::DISCONNECT, UREDJAJ_A);
+    IsprazniIzlaz(&c);
+    Zatrazi(&c, UREDJAJ_B, 1, 8000, 5000);
+    PROVERI(Prazan(&c));
+    c.sada = T0 + 1001;
+    Odgovor(&c, 1, 10000);
+    PROVERI(Odgovoreno(&c, UREDJAJ_B, 1, Razlog::ODOZGO, 0));
+    PROVERI(Vraceno(&c, 10000));
+    PROVERI(Prazan(&c));
+    PROVERI(Stanje(&c, 0, 0, 0, 0));
+    Oslobodi(&c);
+}
+
 /// Zakasnelo odbijanje samo briše zapis upita.
 TEST(Prekidi_ZakasneloOdbijanje)
 {
@@ -157,6 +199,97 @@ TEST(Prekidi_KlijentIKarantin)
     Tick(&c, T0 + 2100);
     PROVERI(Prazan(&c));
     PROVERI(Stanje(&c, 0, 0, 5000, 0));
+    Oslobodi(&c);
+}
+
+/// Prvi zahtev posle isteka vidi slobodnu snagu i ako novi TICK još nije stigao.
+TEST(Prekidi_KarantinIzmedjuTickova)
+{
+    Ispitni c;
+    PROVERI(PripremiPovezan(&c, 100000, 100));
+    DajSnagu(&c, UREDJAJ_A, 1, 100000);
+    Dogadjaj(&c, TipPoruke::DISCONNECT, UREDJAJ_A);
+    PROVERI(Zatvoreno(&c, UREDJAJ_A));
+    Tick(&c, T0 + Konst::KARANTIN_MS - 1);
+    Zatrazi(&c, UREDJAJ_B, 1, 100000, 5000);
+    PROVERI(Odgovoreno(&c, UREDJAJ_B, 1, Razlog::BUDZET, 0));
+    c.sada = T0 + Konst::KARANTIN_MS;
+    Zatrazi(&c, UREDJAJ_B, 2, 100000, 5000);
+    PROVERI(Odgovoreno(&c, UREDJAJ_B, 2, Razlog::OK, 100000));
+    Tick(&c, c.sada + 100);
+    PROVERI(Stanje(&c, 100000, 100000, 0, 0));
+    PROVERI(Prazan(&c));
+    Oslobodi(&c);
+}
+
+/// Istekao zahtev se pre TICK-a više ne računa u W, pa nov zahtev ne dobija pogrešno BUDZET.
+TEST(Prekidi_IstekaoZahtevIzmedjuTickova)
+{
+    Ispitni c;
+    PROVERI(PripremiPovezan(&c, 100000, 30));
+    Zatrazi(&c, UREDJAJ_A, 1, 100000, 1000);
+    PROVERI(Upitano(&c, 1, 100000, 700));
+    c.sada = T0 + 1000;
+    Zatrazi(&c, UREDJAJ_B, 1, 50000, 5000);  // tačno na isteku roka A još čeka
+    PROVERI(Odgovoreno(&c, UREDJAJ_B, 1, Razlog::BUDZET, 0));
+
+    c.sada = T0 + 1001;
+    Zatrazi(&c, UREDJAJ_B, 2, 50000, 5000);
+    PROVERI(Odgovoreno(&c, UREDJAJ_A, 1, Razlog::ROK, 0));
+    PROVERI(Upitano(&c, 2, 50000, 4700));
+    PROVERI(Stanje(&c, 0, 0, 50000, 50000));
+    PROVERI_JEDNAKO(1, c.o.brojaci.isteklih_upita);
+    Oslobodi(&c);
+}
+
+/// Nov zahtev se ne oslanja na upit kome je rok prošao pre TICK-a, već šalje svoj.
+TEST(Prekidi_IstekaoUpitNePokrivaNovZahtev)
+{
+    Ispitni c;
+    PROVERI(PripremiPovezan(&c, 100000, 30));
+    Zatrazi(&c, UREDJAJ_A, 1, 10000, 1000);
+    Dogadjaj(&c, TipPoruke::DISCONNECT, UREDJAJ_A);
+    IsprazniIzlaz(&c);
+    c.sada = T0 + 1001;
+    Zatrazi(&c, UREDJAJ_B, 1, 10000, 5000);
+    PROVERI(Upitano(&c, 2, 10000, 4700));
+    Odgovor(&c, 1, 10000);
+    PROVERI(Vraceno(&c, 10000));
+    Odgovor(&c, 2, 10000);
+    PROVERI(Odgovoreno(&c, UREDJAJ_B, 1, Razlog::OK, 10000));
+    PROVERI(Stanje(&c, 10000, 10000, 0, 0));
+    Oslobodi(&c);
+}
+
+/// Iznos za koji nije bilo memorije u redu karantina oslobađa se jednom, na svom roku, a gubitak
+/// roditelja ga briše. Neuspeo upis se ovde simulira premeštanjem iznosa iz reda u rezervu.
+TEST(Prekidi_RezervaKarantina)
+{
+    Ispitni c;
+    PROVERI(PripremiPovezan(&c, 100000, 100));
+    DajSnagu(&c, UREDJAJ_A, 1, 30000);
+    DajSnagu(&c, UREDJAJ_B, 1, 20000);
+    Dogadjaj(&c, TipPoruke::DISCONNECT, UREDJAJ_A);
+    Karantin_Isprazni(&c.o.karantin);
+    c.o.rezerva_karantina = 30000;
+    c.o.rezerva_do_ms = T0 + Konst::KARANTIN_MS;
+
+    Tick(&c, T0 + Konst::KARANTIN_MS - 1);
+    PROVERI(Stanje(&c, 50000, 50000, 0, 0));
+    Tick(&c, T0 + Konst::KARANTIN_MS);
+    PROVERI(Stanje(&c, 50000, 20000, 0, 0));
+    Tick(&c, T0 + Konst::KARANTIN_MS + 100);
+    PROVERI(Stanje(&c, 50000, 20000, 0, 0));
+
+    Dogadjaj(&c, TipPoruke::DISCONNECT, UREDJAJ_B);
+    Karantin_Isprazni(&c.o.karantin);
+    c.o.rezerva_karantina = 20000;
+    c.o.rezerva_do_ms = c.sada + Konst::KARANTIN_MS;
+    Dogadjaj(&c, TipPoruke::PARENT_DOWN, RODITELJ);
+    PROVERI_JEDNAKO(0, c.o.rezerva_karantina);
+    PROVERI(Stanje(&c, 0, 0, 0, 0));
+    Tick(&c, c.sada + Konst::KARANTIN_MS);
+    PROVERI(Stanje(&c, 0, 0, 0, 0));
     Oslobodi(&c);
 }
 

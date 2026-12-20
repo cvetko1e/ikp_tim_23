@@ -322,6 +322,21 @@ static void ObradiRegisterAck(Obrada* o, const Poruka* p)
 // Zahtevi i vraćanje snage
 // ---------------------------------------------------------------------------------------------
 
+/// Oslobađa istekle iznose tačno jednom, uključujući rezervu za neuspele upise u red.
+static void SkiniIstekliKarantin(Obrada* o, uint64_t sada_ms)
+{
+    uint64_t iznos = Karantin_SkiniIstekle(&o->karantin, sada_ms);
+    if (o->rezerva_karantina > 0 && sada_ms >= o->rezerva_do_ms) {
+        iznos += o->rezerva_karantina;
+        o->rezerva_karantina = 0;
+        o->rezerva_do_ms = 0;
+    }
+    o->U -= iznos;
+}
+
+/// Definisana je u delu Rokovi i TICK.
+static void ObradiIstekle(Obrada* o, uint64_t sada_ms, Red* izlaz);
+
 /// POWER_REQ od klijenta: odobrava iz H, stavlja u listu čekanja ili odbija.
 static void ObradiPowerReq(Obrada* o, Klijent* k, const Poruka* p, uint64_t sada_ms, Red* izlaz)
 {
@@ -334,6 +349,7 @@ static void ObradiPowerReq(Obrada* o, Klijent* k, const Poruka* p, uint64_t sada
 
     ZahtevKlijenta z = {k->veza, k->id, req->req_id, req->snaga,
                         p->vreme_prijema_ms + req->rok_ms, 0, false};
+    ObradiIstekle(o, sada_ms, izlaz);
     const uint64_t potrebno = o->U + o->W + z.snaga;
     if (z.snaga == 0 || potrebno > o->pod.budzet) {
         Odgovori(o, &z, Razlog::BUDZET, sada_ms, izlaz);
@@ -384,6 +400,7 @@ static bool IspravanOdgovor(const TeloPowerResp* resp, SnagaW trazeno)
 static void ObradiPowerResp(Obrada* o, const Poruka* p, uint64_t sada_ms, Red* izlaz)
 {
     const TeloPowerResp* resp = &p->telo.resp;
+    ObradiIstekle(o, sada_ms, izlaz);  // i ovaj upit je možda istekao posle poslednjeg TICK-a
     UpitNavise upit;
     if (!HashMap_Ukloni(&o->upiti, resp->req_id, &upit)) {
         ++o->brojaci.gresaka_protokola;  // nepoznat ili ponovljen odgovor ne menja budžet
@@ -508,14 +525,21 @@ static void OdbijIstekle(Obrada* o, uint64_t sada_ms, Red* izlaz)
     }
 }
 
-/// TICK: istekli rokovi i karantin, signal za ponovno povezivanje i, na svakih 10, STATUS.
-static void ObradiTick(Obrada* o, uint64_t sada_ms, Red* izlaz)
+/// Skida istekle upite, zahteve i karantin, pa raspoređuje oslobođenu snagu. Poziva se i pre
+/// svake odluke o snazi, da ishod ne zavisi od toga kada je bio poslednji TICK.
+static void ObradiIstekle(Obrada* o, uint64_t sada_ms, Red* izlaz)
 {
-    o->U -= Karantin_SkiniIstekle(&o->karantin, sada_ms);
+    SkiniIstekliKarantin(o, sada_ms);
     IstekUpita istek = {o, sada_ms};
     HashMap_Obidji(&o->upiti, IstekniUpit, &istek);
     OdbijIstekle(o, sada_ms, izlaz);
     ObradiListu(o, sada_ms, izlaz);
+}
+
+/// TICK: istekli rokovi i karantin, signal za ponovno povezivanje i, na svakih 10, STATUS.
+static void ObradiTick(Obrada* o, uint64_t sada_ms, Red* izlaz)
+{
+    ObradiIstekle(o, sada_ms, izlaz);
     VratiVisak(o, izlaz);
 
     if (o->ceka_povezivanje && sada_ms >= o->povezi_od_ms) {
@@ -553,7 +577,7 @@ static void ObradiDisconnect(Obrada* o, const Poruka* p, uint64_t sada_ms, Red* 
 {
     const Klijent* nadjen = NadjiKlijenta(o, p->veza);
     if (nadjen == nullptr) {
-        PosaljiZatvori(p->veza, izlaz);  // veza se nikad nije uspešno registrovala
+        PosaljiZatvori(p->veza, izlaz);  // veza nije poslala REGISTER
         return;
     }
 
@@ -566,10 +590,12 @@ static void ObradiDisconnect(Obrada* o, const Poruka* p, uint64_t sada_ms, Red* 
     if (!k.iskljucen) {
         --(k.uloga == Uloga::UREDJAJ ? o->br_uredjaja : o->br_dece);
     }
-    // Bez zapisa bi snaga zauvek ostala u U. Memorija klijenta je upravo oslobođena, pa je
-    // ponavljanje potrebno samo u krajnjoj nuždi.
-    while (!Karantin_Dodaj(&o->karantin, k.odobreno, sada_ms)) {
-        Sleep(10);
+    // Ako nema memorije, iznos ostaje u U kao rezerva, bez čekanja. Rezerva ima jedan rok, pa
+    // raniji iznosi mogu da ostanu zauzeti duže, ali se nijedan ne oslobađa pre svog roka.
+    SkiniIstekliKarantin(o, sada_ms);
+    if (!Karantin_Dodaj(&o->karantin, k.odobreno, sada_ms)) {
+        o->rezerva_karantina += k.odobreno;
+        o->rezerva_do_ms = sada_ms + Konst::KARANTIN_MS;
     }
     PosaljiZatvori(veza, izlaz);
     ObradiListu(o, sada_ms, izlaz);
@@ -618,6 +644,8 @@ static void PonistiSve(Obrada* o, Razlog razlog, uint64_t sada_ms, Red* izlaz)
     HashMap_Obidji(&o->klijenti, OpozoviKlijenta, &op);
     HashMap_Isprazni(&o->odobrenja);
     Karantin_Isprazni(&o->karantin);
+    o->rezerva_karantina = 0;
+    o->rezerva_do_ms = 0;
     o->U = 0;
     o->H = 0;
     o->stanje_roditelja = StanjeRegistracije::NEPOVEZAN;
@@ -702,7 +730,8 @@ bool Obrada_ProveriInvarijante(Obrada* o)
     }
 
     return VazeNejednakosti(o) &&
-           o->U == z.odobreno_uredjajima + z.odobreno_agregatorima + Karantin_Ukupno(&o->karantin) &&
+           o->U == z.odobreno_uredjajima + z.odobreno_agregatorima +
+                       Karantin_Ukupno(&o->karantin) + o->rezerva_karantina &&
            z.odobrenja == z.odobreno_uredjajima && o->R == z.upiti && o->W == ceka;
 }
 

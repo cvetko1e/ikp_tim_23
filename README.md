@@ -80,7 +80,7 @@ Potrosac.exe --agregator 127.0.0.1:6002 --prvi-id 9000 --zahteva 10000 --spor
 
 Za svaki odobren zahtev utvrđuje ko ga je odobrio i posebno računa kašnjenje po ulaznom
 agregatoru, grupi i dubini (p50, p95, p99, max). Ulaz su CSV Potrošača (`--csv`) i trag svakog
-agregatora kroz koji zahtev prolazi (`Trag_Sacuvaj`, upisuje se pri gašenju čvora).
+agregatora kroz koji zahtev prolazi (`Agregator.exe --trag`, upisuje se pri gašenju čvora).
 
 ```
 Putanje.exe --koren ID --potrosac CSV [--potrosac CSV ...] --trag CSV [--trag CSV ...]
@@ -104,9 +104,12 @@ ili ako nedostaje ulazni zapis nekog odobrenog zahteva, pa merenje treba ponovit
 tada čekaju snagu iz ranijih upita. `--zahtev` ispisuje trag jednog zahteva kroz sve nivoe:
 
 ```
-Putanje.exe --koren 1 --potrosac t2.csv --trag cvor1.csv --trag cvor2.csv --cilj koren --najmanje 100
-Putanje.exe --koren 1 --potrosac t2.csv --trag cvor1.csv --trag cvor2.csv --zahtev 1001:50
+Putanje.exe --koren 1 --potrosac potrosac.csv --trag trag_1.csv --trag trag_2.csv --trag trag_3.csv --trag trag_4.csv --cilj koren --najmanje 100
+Putanje.exe --koren 1 --potrosac potrosac.csv --trag trag_1.csv --trag trag_2.csv --trag trag_3.csv --trag trag_4.csv --zahtev 1051:1
 ```
+
+To su fajlovi koje `alati\stablo.bat` uz `TRAG=1` ostavlja u folderu `rezultati\`. Rezultati malih
+scenarija (T4), poređenje dodela i primer traga su u [TESTIRANJE.md](TESTIRANJE.md).
 
 ## Build
 

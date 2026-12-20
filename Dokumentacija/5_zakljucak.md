@@ -26,8 +26,8 @@ Testiranje to potvrđuje:
   potrošnja je 249,99 od 250 kW na Regionu 1 i 24,99 od 25 kW na Podregionu.
 - **Stress test 2:** vreme od slanja zahteva do odobrenja, odvojeno za odobrenje na ulaznom
   agregatoru, na korenu i preko Izvora, sa Regiona 1 i sa Podregiona. Bez opterećenja p99 je
-  0,24–0,25 ms za ulazni agregator, 0,50–0,75 ms za koren i 0,68–0,91 ms za Izvor; pod
-  opterećenjem od 100 uređaja po 100 zahteva p99 ostaje ispod 2 ms u svim grupama.
+  0,22–0,23 ms za ulazni agregator, 0,47–0,74 ms za koren i 0,65–0,90 ms za Izvor; pod
+  opterećenjem od 100 uređaja po 100 zahteva p99 je oko 2 ms ili manje u svim grupama.
 - **T3:** UMDH snimci istog procesa pre i posle ponovljenog opterećenja, prekida i ponovnog
   povezivanja ne pokazuju curenje u kodu projekta; broj handle-ova je isti, a sve niti i procesi
   se završavaju sami na `q` ili Ctrl+C.

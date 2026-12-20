@@ -608,6 +608,98 @@ TEST(Obrada_NeispravanOdgovor)
     Oslobodi(&c);
 }
 
+/// Greška protokola skida i zahteve te veze koji čekaju. Upit roditelju ostaje, pa snaga iz njega
+/// pokriva sledeće zahteve.
+TEST(Obrada_GreskaUklanjaZahteveKojiCekaju)
+{
+    Ispitni c;
+    PROVERI(PripremiPovezan(&c, 100000, 100));
+    Zatrazi(&c, UREDJAJ_A, 1, 60000, 5000);
+    PROVERI(Upitano(&c, 1, 60000, 4700));
+    Zatrazi(&c, UREDJAJ_A, 1, 60000, 5000);
+    Poruka p;
+    PROVERI(Sledeca(&c, TipPoruke::PREKINI, UREDJAJ_A, &p));
+    PROVERI(Prazan(&c));
+    PROVERI(Stanje(&c, 0, 0, 60000, 0));
+
+    Zatrazi(&c, UREDJAJ_B, 1, 40000, 5000);  // pokriven je upitom isključenog uređaja
+    PROVERI(Prazan(&c));
+    Registruj(&c, UREDJAJ_B, Uloga::UREDJAJ, 1002, 0);  // i ponovljen REGISTER je greška
+    PROVERI(Sledeca(&c, TipPoruke::PREKINI, UREDJAJ_B, &p));
+    PROVERI(Stanje(&c, 0, 0, 60000, 0));
+
+    Odgovor(&c, 1, 60000);
+    PROVERI(Prazan(&c));  // niko od isključenih ne dobija odobrenje
+    PROVERI(Stanje(&c, 60000, 0, 0, 0));
+    Oslobodi(&c);
+}
+
+/// Kada greška skine prvi zahtev iz liste, sledeći koji staje u H odmah dobija odobrenje, a višak
+/// koji više niko ne čeka vraća se roditelju.
+TEST(Obrada_GreskaOslobadjaListu)
+{
+    Ispitni c;
+    Poruka p;
+    PROVERI(PripremiPovezan(&c, 100000, 100));
+    Zatrazi(&c, UREDJAJ_A, 1, 30000, 5000);
+    Odgovor(&c, 1, 30000);
+    Vrati(&c, UREDJAJ_A, 1, 0);
+    Zatrazi(&c, UREDJAJ_A, 2, 60000, 5000);
+    Zatrazi(&c, UREDJAJ_B, 1, 30000, 5000);
+    IsprazniIzlaz(&c);
+    PROVERI(Stanje(&c, 30000, 0, 60000, 90000));
+    Zatrazi(&c, UREDJAJ_A, 2, 60000, 5000);
+    PROVERI(Sledeca(&c, TipPoruke::PREKINI, UREDJAJ_A, &p));
+    PROVERI(Odgovoreno(&c, UREDJAJ_B, 1, Razlog::OK, 30000));
+    PROVERI(Prazan(&c));
+    PROVERI(Stanje(&c, 30000, 30000, 60000, 0));
+    Oslobodi(&c);
+
+    PROVERI(PripremiPovezan(&c, 100000, 0));
+    Zatrazi(&c, UREDJAJ_A, 1, 10000, 5000);
+    Odgovor(&c, 1, 10000);
+    Zatrazi(&c, UREDJAJ_A, 2, 60000, 5000);
+    Vrati(&c, UREDJAJ_A, 1, 0);
+    IsprazniIzlaz(&c);
+    PROVERI(Stanje(&c, 10000, 0, 60000, 60000));
+    Zatrazi(&c, UREDJAJ_A, 2, 60000, 5000);
+    PROVERI(Sledeca(&c, TipPoruke::PREKINI, UREDJAJ_A, &p));
+    PROVERI(Vraceno(&c, 10000));
+    PROVERI(Stanje(&c, 0, 0, 60000, 0));
+    Odgovor(&c, 2, 60000);
+    PROVERI(Vraceno(&c, 60000));
+    PROVERI(Stanje(&c, 0, 0, 0, 0));
+    Oslobodi(&c);
+}
+
+/// Odgovor roditelja čija se polja ne slažu je greška: snaga se ne knjiži, a veza se prekida.
+TEST(Obrada_NeskladanOdgovor)
+{
+    const struct {
+        uint8_t odobreno;
+        Razlog  razlog;
+        SnagaW  snaga;
+    } slucajevi[] = {{0, Razlog::BUDZET, 10000},
+                     {0, Razlog::OK, 0},
+                     {1, Razlog::BUDZET, 10000},
+                     {1, Razlog::OK, 0}};
+    for (const auto& s : slucajevi) {
+        Ispitni c;
+        PROVERI(PripremiPovezan(&c, 100000, 100));
+        Zatrazi(&c, UREDJAJ_A, 1, 10000, 5000);
+        PROVERI(Upitano(&c, 1, 10000, 4700));
+        Poruka p = Poruka_Napravi(TipPoruke::POWER_RESP);
+        p.telo.resp = {1, s.odobreno, s.razlog, s.snaga};
+        Obradi(&c, &p, RODITELJ);
+        PROVERI(Sledeca(&c, TipPoruke::PREKINI, RODITELJ, &p));
+        PROVERI(Odgovoreno(&c, UREDJAJ_A, 1, Razlog::ODOZGO, 0));
+        PROVERI_JEDNAKO(1, c.o.brojaci.gresaka_protokola);
+        PROVERI(Stanje(&c, 0, 0, 0, 0));
+        PROVERI(c.o.stanje_roditelja == StanjeRegistracije::NEPOVEZAN);
+        Oslobodi(&c);
+    }
+}
+
 /// Odgovor sa veze koja nije trenutna veza ka roditelju ne menja budžet.
 TEST(Obrada_OdgovorStareVeze)
 {

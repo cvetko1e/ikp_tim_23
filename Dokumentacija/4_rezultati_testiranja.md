@@ -13,7 +13,9 @@ Programe su pokretale, gasile sa `q` i Ctrl+C i merile skripte iz `alati/merenja
 (`t1.py`, `t3.py`, `t4k.py`), koje se mogu ponovo pokrenuti. Brojači sistema su iz
 PerfMon-a (`typeperf`, jednom u sekundi), a brojači procesa za Potrošač, koji se pokreće tek sa
 opterećenjem, iz Windows API-ja na svakih 250 ms. Sirovi rezultati su u
-`Dokumentacija/rezultati/`.
+`Dokumentacija/rezultati/`: za T1 provere, brojači, uzorci procesa i logovi svakog pokretanja, a
+CSV Potrošača (jedan red po zahtevu) spakovani u `T1/potrosac_csv.zip`; za T3 razlike UMDH
+snimaka i brojači.
 
 ## 4.2. Jedinični testovi
 
@@ -106,7 +108,8 @@ tri ciklusa opterećenja i istog normalnog kruga (snimak „posle“). Jedan cik
   krugu pada i vraća se Region 2, pa uređaji na Podregionu dobijaju REVOKE.
 
 Razlika snimaka je `umdh pre posle`. Adrese iz izvršnih fajlova prevedene su na funkcije sa
-`addr2line`, jer MinGW ne pravi PDB.
+`addr2line`, jer MinGW ne pravi PDB. U repozitorijumu su razlike; sami snimci nisu, jer sadrže
+lokalne putanje računara.
 
 | Program | Promena heap-a (UMDH) | Handle Count | Thread Count | Objašnjenje |
 |-|-|-|-|-|
@@ -151,7 +154,8 @@ tačan redosled poruka proveravaju se testovima bez soketa, navedenim uz svaki s
 | T4-A3 | kašnjenje Izvora, rok po dubini na 4 nivoa | Aleksa | prolazi |
 | T4-A4 | STATUS deteta pre roditelja, prekid i povratak grane | Aleksa | prolazi |
 | T4-A5 | REVOKE podređenom agregatoru dok su njegove poruke na putu | Aleksa | prolazi |
-| T4-Z | preklapanje odobrenja pri urednom gašenju i padu procesa | obojica | prolazi; opoziv odložen preko 2 s nije urađen |
+| T4-Z | preklapanje odobrenja pri urednom gašenju i padu procesa | obojica | prolazi: snaga ponovo raspoloživa posle 2,00–2,14 s, bez preklapanja |
+| T4-Z | opoziv odložen preko 2 s (uređaj ne čita poruke) | Aleksa | izmereno: preklapanje traje koliko opoziv kasni, umanjeno za 2 s (0, 2,5 i 7,5 s za kašnjenja 0,5, 4,5 i 9,5 s); poznato ograničenje iz dizajna |
 | T4-K1 | 100 veza i spor klijent | Konstantin | prolazi |
 | T4-K2 | dupli ID, poruka pre potvrde, ponovna veza i stari događaj | Konstantin | prolazi |
 | T4-K3 | pun red, prekid tokom slanja, nedostupan roditelj, `q` i Ctrl+C | Konstantin | prolazi |

@@ -1,0 +1,32 @@
+===== sesija a
+  zagrevanje: 0
+  ciklus 1: ubijen normalan: 0
+  ciklus 2: ubijen normalan: 0
+  ciklus 3: ubijen normalan: 0
+  izvor: handle 59 -> 59, niti 5 -> 3, privatno 1323008 -> 1257472 B; razlika UMDH: a_izvor_razlika.txt
+  region1: handle 76 -> 76, niti 10 -> 8, privatno 1818624 -> 1966080 B; razlika UMDH: a_region1_razlika.txt
+  q podregion: izlaz 0
+  q region2: izlaz 0
+  q region1: izlaz 0
+  q koren_3: izlaz 0
+  q izvor: izlaz 0
+===== sesija b
+  zagrevanje: 0
+  ciklus 1: ubijen normalan: 0
+  ciklus 2: ubijen normalan: 0
+  ciklus 3: ubijen normalan: 0
+  koren: handle 78 -> 78, niti 10 -> 8, privatno 1454080 -> 1388544 B; razlika UMDH: b_koren_razlika.txt
+  q podregion: izlaz 0
+  q region2_3: izlaz 0
+  q region1: izlaz 0
+  q koren: izlaz 0
+  q izvor_3: izlaz 0
+===== sesija p
+  potrosac: handle 55 -> 55, niti 4 -> 4, privatno 1511424 -> 1753088 B; razlika UMDH: p_potrosac_razlika.txt
+  potrosac izlaz: 0
+  q podregion: izlaz 0
+  q region2_3: izlaz 0
+  q region1: izlaz 0
+  q koren: izlaz 0
+  q izvor: izlaz 0
+== preostali: 0 agregatora, 0 izvora, 0 potrosaca

@@ -23,6 +23,10 @@ Testiranje to potvrđuje:
   ulaznog agregatora je odbijen, nijedan čvor nije imao prekršaj budžeta, a završno stanje
   stabla ispunjava dogovoreni kriterijum (R = W = 0, U = zbir H dece; uz prag 0 sav višak je
   vraćen Izvoru).
+- **Stress test 2:** vreme od slanja zahteva do odobrenja, odvojeno za odobrenje na ulaznom
+  agregatoru, na korenu i preko Izvora, sa Regiona 1 i sa Podregiona. Bez opterećenja p99 je
+  0,24–0,25 ms za ulazni agregator, 0,50–0,75 ms za koren i 0,68–0,91 ms za Izvor; pod
+  opterećenjem od 100 uređaja po 100 zahteva p99 ostaje ispod 1,9 ms u svim grupama.
 - **T3:** UMDH snimci istog procesa pre i posle ponovljenog opterećenja, prekida i ponovnog
   povezivanja ne pokazuju curenje u kodu projekta; broj handle-ova je isti, a sve niti i procesi
   se završavaju sami na `q` ili Ctrl+C.
@@ -30,6 +34,8 @@ Testiranje to potvrđuje:
   potvrde, pad korena ili Izvora pod opterećenjem i sporog klijenta.
 - **Jedinični testovi:** 303 testa svih struktura i modula prolaze.
 
-Poznato ograničenje je navedeno u dizajnu: karantin od 2 s štiti budžet samo dok se prekid
-otkriva odmah i dok klijenti čitaju svoje poruke. Klijent koji ne čita ne vidi REVOKE, pa
-preklapanje odobrenja tada nije isključeno; to je prva tačka u potencijalnim unapređenjima.
+Poznato ograničenje je navedeno u dizajnu i izmereno (T4-Z): karantin od 2 s štiti budžet samo
+dok se prekid otkriva odmah i dok klijenti čitaju svoje poruke. Kada uređaj opoziv vidi tek
+posle 4,5 ili 9,5 s, dva uređaja zajedno koriste snagu 2,5, odnosno 7,5 s, a koren to ne može da
+primeti, jer je njegova evidencija ispravna. Rešenje je prva tačka u potencijalnim
+unapređenjima.

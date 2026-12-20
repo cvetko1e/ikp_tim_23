@@ -41,15 +41,18 @@ velikim brojem istovremenih zahteva:
 | | T_send | 1 | neblokirajući `send()` iz izlaznog reda, izlazni bafer po vezi, odvajanje sporog klijenta, `closesocket()` |
 | | T_tajmer | 1 | TICK u ulazni red na svakih 100 ms, bez gomilanja propuštenih |
 | | T_roditelj | 1 | `connect()` ka roditelju, REGISTER, ponovno povezivanje posle prekida |
-| Izvor | glavna nit, T_prijem, T_ispis | 1 + 1 + 1 | T_prijem odobrava snagu korenu i upisuje STATUS u stablo, T_ispis ispisuje stablo jednom u sekundi |
+| Izvor | glavna nit, T_prijem, T_ispis | 1 + 1 + 1 | T_prijem odobrava snagu korenu i upisuje STATUS u hash mapu i stablo čvorova, T_ispis ga ispisuje jednom u sekundi; mapu i stablo dele, pa ih štiti `CRITICAL_SECTION` |
 | Potrošač | glavna nit, T_uredjaj | 1 + N | jedna nit po uređaju; glavna nit pušta sve uređaje istovremeno, čeka ih i pravi izveštaj |
 
 Agregator sa jednom T_io niti ima 7 svojih niti. U merenjima Windows pokazuje 8 do 10 niti,
 jer proces ima i privremene radne niti sistema (thread pool), koje Windows sam gasi kada miruju.
 
-Niti dele samo redove. Ulazni i izlazni red su zaštićeni jednom `CRITICAL_SECTION` i sa dve
-`CONDITION_VARIABLE` (nije prazan, nije pun). Red novih soketa jedne T_io niti štiti
-`CRITICAL_SECTION`. Sve ostale strukture koristi samo jedna nit.
+U Agregatoru niti dele samo redove. Ulazni i izlazni red su zaštićeni jednom `CRITICAL_SECTION`
+i sa dve `CONDITION_VARIABLE` (nije prazan, nije pun). Red novih soketa jedne T_io niti štiti
+`CRITICAL_SECTION`. Sve ostale strukture Agregatora koristi samo jedna nit. U Izvoru T_prijem i
+T_ispis dele hash mapu i stablo čvorova, pa ih štiti zajednička `CRITICAL_SECTION`. Niti uređaja
+u Potrošaču dele samo start i stop event i dva brojača (spremnih i registrovanih, `Interlocked`);
+svaka vodi svoje zapise, a glavna nit ih čita tek kada se nit završi.
 
 ## 2.3. Redovi i baferi
 

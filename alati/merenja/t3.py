@@ -9,6 +9,7 @@ k32 = ctypes.WinDLL("kernel32", use_last_error=True)
 k32.OpenProcess.restype = ctypes.c_void_p
 k32.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
 k32.GetExitCodeProcess.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
+k32.TerminateProcess.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
 k32.GetProcessHandleCount.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
 
 
@@ -55,7 +56,9 @@ class Proc:
         r = subprocess.run([KONZOLA, "start", self.log, os.path.join(BIN, exe)] + [str(a) for a in args],
                            capture_output=True, text=True)
         self.pid = int(r.stdout.strip())
-        self.h = k32.OpenProcess(0x00101410, False, self.pid)
+        self.h = k32.OpenProcess(0x00101411, False, self.pid)
+        if not self.h:
+            raise RuntimeError(f"{ime}: OpenProcess nije uspeo ({ctypes.get_last_error()})")
 
     def ceka(self, ms):
         if k32.WaitForSingleObject(self.h, int(ms)) != 0:
@@ -68,8 +71,14 @@ class Proc:
         subprocess.run([KONZOLA, t, str(self.pid)])
 
     def ubij(self):
-        subprocess.run(["taskkill", "/F", "/PID", str(self.pid)], capture_output=True)
-        self.ceka(5000)
+        """Nasilno gašenje (TerminateProcess) uz proveru da je proces zaista izašao."""
+        if self.ceka(0) is not None:
+            raise RuntimeError(f"{self.ime} (PID {self.pid}) je već izašao, a trebalo je da ga ugasimo")
+        if not k32.TerminateProcess(self.h, 1):
+            raise RuntimeError(f"TerminateProcess za {self.ime} (PID {self.pid}) nije uspeo: "
+                               f"{ctypes.get_last_error()}")
+        if self.ceka(5000) is None:
+            raise RuntimeError(f"{self.ime} (PID {self.pid}) nije izašao 5 s posle TerminateProcess")
 
     def stanje(self):
         hc = ctypes.c_uint32()

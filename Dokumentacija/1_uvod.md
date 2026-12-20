@@ -56,9 +56,9 @@ sa slike.
 ![Primer stabla iz specifikacije, kako ga pokreće alati\stablo.bat](slike/stablo.png)
 
 Izvor ima ID 0, agregatori ID-jeve od 1 do 999, a uređaji od 1000 naviše, u nepreklapajućim
-opsezima po granama. Budžet korena (600 kW) manji je od zbira budžeta regiona (250 + 300 kW)
-samo po izboru primera: svaki deo mreže sme da ima budžet nezavisno od dece, a pravila budžeta
-garantuju da zbir odobrenog u podstablu nikad ne pređe budžet njegovog korena.
+opsezima po granama. Budžeti su izabrani samo za primer: svaki deo mreže ima budžet nezavisno od
+dece (koren 600 kW, a regioni zajedno 550 kW), a pravila budžeta garantuju da zbir odobrenog u
+podstablu nikad ne pređe budžet čvora iznad njega, ni kada je zbir budžeta dece veći.
 
 ## 1.4. Organizacija rada i dokumenta
 

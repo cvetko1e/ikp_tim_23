@@ -1,0 +1,123 @@
+Izvor slusa na portu 6800, ukupno 1000.000 kW, kasnjenje odgovora 0 ms. q ili Ctrl+C za gasenje.
+Izvor: ukupno=1000.000 dodeljeno=0.000 karantin=0.000 slobodno=1000.000 kW, koren: agregator 1
+
+Izvor: ukupno=1000.000 dodeljeno=0.000 karantin=0.000 slobodno=1000.000 kW, koren: agregator 1
+  Agregator 1: B=600.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+
+Izvor: ukupno=1000.000 dodeljeno=0.000 karantin=0.000 slobodno=1000.000 kW, koren: agregator 1
+  Agregator 1: B=600.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 2
+
+Izvor: ukupno=1000.000 dodeljeno=0.000 karantin=0.000 slobodno=1000.000 kW, koren: agregator 1
+  Agregator 1: B=600.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 2
+    Agregator 2: B=250.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+    Agregator 3: B=300.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+
+Izvor: ukupno=1000.000 dodeljeno=0.000 karantin=0.000 slobodno=1000.000 kW, koren: agregator 1
+  Agregator 1: B=600.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 2
+    Agregator 2: B=250.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+    Agregator 3: B=300.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 1
+      Agregator 4: B=25.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+
+Izvor: ukupno=1000.000 dodeljeno=0.000 karantin=0.000 slobodno=1000.000 kW, koren: agregator 1
+  Agregator 1: B=600.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 2
+    Agregator 2: B=250.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+    Agregator 3: B=300.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 1
+      Agregator 4: B=25.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+
+Izvor: ukupno=1000.000 dodeljeno=0.000 karantin=0.000 slobodno=1000.000 kW, koren: agregator 1
+  Agregator 1: B=600.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 2
+    Agregator 2: B=250.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+    Agregator 3: B=300.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 1
+      Agregator 4: B=25.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+
+Izvor: ukupno=1000.000 dodeljeno=0.000 karantin=0.000 slobodno=1000.000 kW, koren: agregator 1
+  Agregator 1: B=600.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 2
+    Agregator 2: B=250.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+    Agregator 3: B=300.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 1
+      Agregator 4: B=25.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+
+Izvor: ukupno=1000.000 dodeljeno=0.000 karantin=0.000 slobodno=1000.000 kW, koren: agregator 1
+  Agregator 1: B=600.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 2
+    Agregator 2: B=250.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+    Agregator 3: B=300.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 1
+      Agregator 4: B=25.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+
+Izvor: ukupno=1000.000 dodeljeno=0.000 karantin=0.000 slobodno=1000.000 kW, koren: agregator 1
+  Agregator 1: B=600.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 2
+    Agregator 2: B=250.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+    Agregator 3: B=300.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 1
+      Agregator 4: B=25.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+
+Izvor: ukupno=1000.000 dodeljeno=0.000 karantin=0.000 slobodno=1000.000 kW, koren: agregator 1
+  Agregator 1: B=600.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 2
+    Agregator 2: B=250.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+    Agregator 3: B=300.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 1
+      Agregator 4: B=25.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+
+Izvor: ukupno=1000.000 dodeljeno=224.522 karantin=0.000 slobodno=775.478 kW, koren: agregator 1
+  Agregator 1: B=600.000 H=239.906 U=239.906 R=0.000 W=0.000 kW, uredjaja 0, dece 2
+    Agregator 2: B=250.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+    Agregator 3: B=300.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 1
+      Agregator 4: B=25.000 H=12.629 U=12.629 R=0.000 W=0.000 kW, uredjaja 2, dece 0
+
+Izvor: ukupno=1000.000 dodeljeno=207.703 karantin=0.000 slobodno=792.297 kW, koren: agregator 1
+  Agregator 1: B=600.000 H=152.825 U=152.825 R=0.000 W=0.000 kW, uredjaja 0, dece 2
+    Agregator 2: B=250.000 H=147.089 U=147.089 R=0.000 W=0.000 kW, uredjaja 13, dece 0
+    Agregator 3: B=300.000 H=13.167 U=13.167 R=0.000 W=0.000 kW, uredjaja 0, dece 1
+      Agregator 4: B=25.000 H=10.786 U=10.786 R=0.000 W=0.000 kW, uredjaja 1, dece 0
+
+Izvor: ukupno=1000.000 dodeljeno=224.106 karantin=0.000 slobodno=775.894 kW, koren: agregator 1
+  Agregator 1: B=600.000 H=222.003 U=222.003 R=0.000 W=0.000 kW, uredjaja 0, dece 2
+    Agregator 2: B=250.000 H=228.124 U=228.124 R=0.000 W=0.000 kW, uredjaja 13, dece 0
+    Agregator 3: B=300.000 H=21.251 U=21.251 R=0.000 W=0.000 kW, uredjaja 0, dece 1
+      Agregator 4: B=25.000 H=8.060 U=8.060 R=0.000 W=0.000 kW, uredjaja 1, dece 0
+
+Izvor: ukupno=1000.000 dodeljeno=260.341 karantin=0.000 slobodno=739.659 kW, koren: agregator 1
+  Agregator 1: B=600.000 H=174.951 U=174.951 R=0.000 W=0.000 kW, uredjaja 0, dece 2
+    Agregator 2: B=250.000 H=234.133 U=234.133 R=0.000 W=0.000 kW, uredjaja 13, dece 0
+    Agregator 3: B=300.000 H=6.087 U=6.087 R=0.000 W=0.000 kW, uredjaja 0, dece 1
+      Agregator 4: B=25.000 H=24.790 U=24.790 R=0.000 W=0.000 kW, uredjaja 1, dece 0
+
+Izvor: ukupno=1000.000 dodeljeno=177.951 karantin=0.000 slobodno=822.049 kW, koren: agregator 1
+  Agregator 1: B=600.000 H=205.891 U=205.891 R=0.000 W=0.000 kW, uredjaja 0, dece 2
+    Agregator 2: B=250.000 H=173.305 U=173.305 R=0.000 W=0.000 kW, uredjaja 12, dece 0
+    Agregator 3: B=300.000 H=20.539 U=20.539 R=0.000 W=0.000 kW, uredjaja 0, dece 1
+      Agregator 4: B=25.000 H=20.203 U=20.203 R=0.000 W=0.000 kW, uredjaja 1, dece 0
+
+Izvor: ukupno=1000.000 dodeljeno=132.317 karantin=0.000 slobodno=867.683 kW, koren: agregator 1
+  Agregator 1: B=600.000 H=204.795 U=204.795 R=0.000 W=0.000 kW, uredjaja 0, dece 2
+    Agregator 2: B=250.000 H=191.437 U=191.437 R=0.000 W=0.000 kW, uredjaja 12, dece 0
+    Agregator 3: B=300.000 H=3.923 U=3.923 R=0.000 W=0.000 kW, uredjaja 0, dece 1
+      Agregator 4: B=25.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+
+Izvor: ukupno=1000.000 dodeljeno=0.000 karantin=0.000 slobodno=1000.000 kW, koren: agregator 1
+  Agregator 1: B=600.000 H=108.739 U=108.739 R=0.000 W=0.000 kW, uredjaja 0, dece 2
+    Agregator 2: B=250.000 H=150.260 U=150.260 R=0.000 W=0.000 kW, uredjaja 10, dece 0
+    Agregator 3: B=300.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 1
+      Agregator 4: B=25.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+
+Izvor: ukupno=1000.000 dodeljeno=0.000 karantin=0.000 slobodno=1000.000 kW, koren: agregator 1
+  Agregator 1: B=600.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 2
+    Agregator 2: B=250.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+    Agregator 3: B=300.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 1
+      Agregator 4: B=25.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+
+Izvor: ukupno=1000.000 dodeljeno=0.000 karantin=0.000 slobodno=1000.000 kW, koren: agregator 1
+  Agregator 1: B=600.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 2
+    Agregator 2: B=250.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+    Agregator 3: B=300.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 1
+      Agregator 4: B=25.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+
+Izvor: ukupno=1000.000 dodeljeno=0.000 karantin=0.000 slobodno=1000.000 kW, koren: agregator 1
+  Agregator 1: B=600.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 2
+    Agregator 2: B=250.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+    Agregator 3: B=300.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 1
+      Agregator 4: B=25.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+
+Izvor: ukupno=1000.000 dodeljeno=0.000 karantin=0.000 slobodno=1000.000 kW, koren: agregator 1
+  Agregator 1: B=600.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 2
+    Agregator 2: B=250.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+    Agregator 3: B=300.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 1
+      Agregator 4: B=25.000 H=0.000 U=0.000 R=0.000 W=0.000 kW, uredjaja 0, dece 0
+
+Ugaseno za 94 ms. Odobreno 1015, odbijeno 0, prekida korena 1, odbijenih registracija 0, gresaka protokola 0, prekrsaja budzeta 0.

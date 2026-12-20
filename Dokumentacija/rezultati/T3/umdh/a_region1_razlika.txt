@@ -1,0 +1,123 @@
+// Debug library initialized ...
+7FF7C1CA0000-7FF7C1D36FFF DBGHELP: Agregator - no symbols loaded
+7FFBCF310000-7FFBCF508FFF DBGHELP: ntdll - export symbols
+7FFBCEDC0000-7FFBCEE81FFF DBGHELP: KERNEL32 - export symbols
+7FFBCC900000-7FFBCCBF6FFF DBGHELP: KERNELBASE - export symbols
+7FFBCCE20000-7FFBCCF1FFFF DBGHELP: ucrtbase - export symbols
+7FFBCE710000-7FFBCE782FFF DBGHELP: WS2_32 - export symbols
+7FFBCE850000-7FFBCE975FFF DBGHELP: RPCRT4 - export symbols
+7FFBCBF10000-7FFBCBF79FFF DBGHELP: mswsock - export symbols
+7FFBCB0B0000-7FFBCB0C1FFF DBGHELP: kernel.appcore - export symbols
+7FFBCD750000-7FFBCD7EDFFF DBGHELP: msvcrt - export symbols
+//                                                                          
+// Each log entry has the following syntax:                                 
+//                                                                          
+// + BYTES_DELTA (NEW_BYTES - OLD_BYTES) NEW_COUNT allocs BackTrace TRACEID 
+// + COUNT_DELTA (NEW_COUNT - OLD_COUNT) BackTrace TRACEID allocations      
+//     ... stack trace ...                                                  
+//                                                                          
+// where:                                                                   
+//                                                                          
+//     BYTES_DELTA - increase in bytes between before and after log         
+//     NEW_BYTES - bytes in after log                                       
+//     OLD_BYTES - bytes in before log                                      
+//     COUNT_DELTA - increase in allocations between before and after log   
+//     NEW_COUNT - number of allocations in after log                       
+//     OLD_COUNT - number of allocations in before log                      
+//     TRACEID - decimal index of the stack trace in the trace database     
+//         (can be used to search for allocation instances in the original  
+//         UMDH logs).                                                      
+//                                                                          
+
+
++     400 (   400 -     0)      1 allocs	BackTraceE8EBDCED
++       1 (     1 -     0)	BackTraceE8EBDCED	allocations
+
+	ntdll!RtlAllocateHeap+AFD
+	ucrtbase!malloc_base+36
+	Agregator!???+0 : 7FF7C1CAC3C1
+	Agregator!???+0 : 7FF7C1CAC4F2
+	Agregator!???+0 : 7FF7C1CAC5C6
+	Agregator!???+0 : 7FF7C1CACAF8
+	ucrtbase!configthreadlocale+92
+	KERNEL32!BaseThreadInitThunk+14
+	ntdll!RtlUserThreadStart+21
+
++     400 (   400 -     0)      1 allocs	BackTraceE8EBDFAD
++       1 (     1 -     0)	BackTraceE8EBDFAD	allocations
+
+	ntdll!RtlAllocateHeap+AFD
+	ucrtbase!malloc_base+36
+	Agregator!???+0 : 7FF7C1CAC3B6
+	Agregator!???+0 : 7FF7C1CAC4F2
+	Agregator!???+0 : 7FF7C1CAC5C6
+	Agregator!???+0 : 7FF7C1CACAF8
+	ucrtbase!configthreadlocale+92
+	KERNEL32!BaseThreadInitThunk+14
+	ntdll!RtlUserThreadStart+21
+
+-     110 (     0 -   110)      0 allocs	BackTrace0
+-       2 (     0 -     2)	BackTrace0	allocations
+-     138 (     0 -   138)      0 allocs	BackTraceE8EB9D2D
+-       1 (     0 -     1)	BackTraceE8EB9D2D	allocations
+
+	ntdll!RtlAllocateHeap+AFD
+	mswsock!???+0 : 7FFBCBF17285
+	mswsock!???+0 : 7FFBCBF16FDA
+	WS2_32!WSASocketW+130
+	WS2_32!socket+6E
+	Agregator!???+0 : 7FF7C1CAD41F
+	Agregator!???+0 : 7FF7C1CABC58
+	ucrtbase!configthreadlocale+92
+	KERNEL32!BaseThreadInitThunk+14
+	ntdll!RtlUserThreadStart+21
+
+-     200 (     0 -   200)      0 allocs	BackTraceE8EB6AAD
+-       1 (     0 -     1)	BackTraceE8EB6AAD	allocations
+
+	ntdll!RtlAllocateHeap+AFD
+	ucrtbase!malloc_base+36
+	Agregator!???+0 : 7FF7C1CAC3C1
+	Agregator!???+0 : 7FF7C1CACE92
+	Agregator!???+0 : 7FF7C1CA6B00
+	Agregator!???+0 : 7FF7C1CAEF5B
+	Agregator!???+0 : 7FF7C1CA1366
+	Agregator!???+0 : 7FF7C1CA1067
+	KERNEL32!BaseThreadInitThunk+14
+	ntdll!RtlUserThreadStart+21
+
+-     200 (     0 -   200)      0 allocs	BackTraceE8EB6A6D
+-       1 (     0 -     1)	BackTraceE8EB6A6D	allocations
+
+	ntdll!RtlAllocateHeap+AFD
+	ucrtbase!malloc_base+36
+	Agregator!???+0 : 7FF7C1CAC3B6
+	Agregator!???+0 : 7FF7C1CACE92
+	Agregator!???+0 : 7FF7C1CA6B00
+	Agregator!???+0 : 7FF7C1CAEF5B
+	Agregator!???+0 : 7FF7C1CA1366
+	Agregator!???+0 : 7FF7C1CA1067
+	KERNEL32!BaseThreadInitThunk+14
+	ntdll!RtlUserThreadStart+21
+
+-     720 (     0 -   720)      0 allocs	BackTraceE8E6990D
+-       2 (     0 -     2)	BackTraceE8E6990D	allocations
+
+	ntdll!RtlAllocateHeap+AFD
+	ntdll!TpReleaseCleanupGroupMembers+B5C
+	KERNEL32!BaseThreadInitThunk+14
+	ntdll!RtlUserThreadStart+21
+
+-    1000 (     0 -  1000)      0 allocs	BackTraceE8EBB0ED
+-       1 (     0 -     1)	BackTraceE8EBB0ED	allocations
+
+	ntdll!RtlAllocateHeap+AFD
+	ucrtbase!malloc_base+36
+	Agregator!???+0 : 7FF7C1CA37AD
+	Agregator!???+0 : 7FF7C1CA8C56
+	ucrtbase!configthreadlocale+92
+	KERNEL32!BaseThreadInitThunk+14
+	ntdll!RtlUserThreadStart+21
+
+
+Total decrease ==   1568 requested +    108 overhead =   1670

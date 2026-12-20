@@ -1,0 +1,36 @@
+===== brojaci, sesija a
+  zagrevanje: 0
+  ciklus 1: ubijen normalan: 0
+  ciklus 2: ubijen normalan: 0
+  ciklus 3: ubijen normalan: 0
+  ciklus 4: ubijen normalan: 0
+  ciklus 5: ubijen normalan: 0
+  izvor: handle 59 -> 59, niti 5 -> 3, privatno 966656 -> 909312 B; razlika UMDH: (bez UMDH)
+  region1: handle 76 -> 76, niti 10 -> 8, privatno 1372160 -> 1355776 B; razlika UMDH: (bez UMDH)
+  q podregion: izlaz 0
+  q region2: izlaz 0
+  q region1: izlaz 0
+  q koren_5: izlaz 0
+  q izvor: izlaz 0
+===== brojaci, sesija b
+  zagrevanje: 0
+  ciklus 1: ubijen normalan: 0
+  ciklus 2: ubijen normalan: 0
+  ciklus 3: ubijen normalan: 0
+  ciklus 4: ubijen normalan: 0
+  ciklus 5: ubijen normalan: 0
+  koren: handle 78 -> 78, niti 10 -> 8, privatno 1081344 -> 1024000 B; razlika UMDH: (bez UMDH)
+  q podregion: izlaz 0
+  q region2_5: izlaz 0
+  q region1: izlaz 0
+  q koren: izlaz 0
+  q izvor_5: izlaz 0
+===== brojaci, sesija p
+  potrosac: handle 55 -> 55, niti 4 -> 4, privatno 2314240 -> 1421312 B; razlika UMDH: (bez UMDH)
+  potrosac izlaz: 0
+  q podregion: izlaz 0
+  q region2_3: izlaz 0
+  q region1: izlaz 0
+  q koren: izlaz 0
+  q izvor: izlaz 0
+== preostali: 0 agregatora, 0 izvora, 0 potrosaca, 0 typeperf

@@ -20,7 +20,7 @@ ipch/
 build/
 
 # Merenja i privremeni izlazi
-rezultati/
+/rezultati/
 *.etl
 *.blg
 *.dmp

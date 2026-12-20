@@ -8,10 +8,11 @@ su u dokumentu PODELA_RADA.
 | Folder | Vrsta | Sadržaj |
 |-|-|-|
 | `Common/` | statička biblioteka | zajednički tipovi i konstante, konfiguracija, strukture podataka (kružni bafer, red, ...), T_tajmer (K9) |
-| `Network/` | statička biblioteka | protokol (serijalizacija poruka), soketi i buđenje (K6), T_accept i T_io (K7), T_send (K8), T_roditelj i životni ciklus čvora (K9), nit uređaja i izveštaj Potrošača (K10) |
+| `Network/` | statička biblioteka | protokol (serijalizacija poruka), soketi i buđenje (K6), T_accept i T_io (K7), T_send (K8), T_roditelj i životni ciklus čvora (K9), nit uređaja i izveštaj Potrošača (K10), spajanje traga za stress test 2 (A7) |
 | `Agregator/` | program | isti `.exe` za koren, region i podregion |
 | `Izvor/` | program | Data destination, priključen na koren |
 | `Potrosac/` | program | simulator uređaja (Data source) |
+| `Putanje/` | program | alat za stress test 2: spaja CSV Potrošača sa tragovima čvorova (A7) |
 | `Tests/` | program | testovi svih struktura podataka i modula |
 | `alati/` | skripte | `build_mingw.sh` za brzu proveru bez Visual Studio-a, `stablo.bat` pokreće celo stablo (K11) |
 
@@ -99,6 +100,51 @@ je agregator prekinuo vezu svakom uređaju:
 ```
 Potrosac.exe --agregator 127.0.0.1:6002 --prvi-id 9000 --zahteva 10000 --spor
 ```
+
+## Stress test 2: program Putanje
+
+Za svaki odobren zahtev utvrđuje ko ga je odobrio i posebno računa kašnjenje po ulaznom
+agregatoru, grupi i dubini (p50, p95, p99, max). Ulaz su CSV Potrošača (`--csv`) i trag svakog
+agregatora kroz koji zahtev prolazi (`Agregator.exe --trag`, upisuje se pri gašenju čvora).
+
+```
+Putanje.exe --koren ID --potrosac CSV [--potrosac CSV ...] --trag CSV [--trag CSV ...]
+            [--izlaz CSV] [--zahtev UREDJAJ:REQ_ID] [--cilj lokalno|koren|izvor] [--najmanje N]
+```
+
+| Grupa | Značenje |
+|-|-|
+| `lokalno` | odobrio ulazni agregator iz svog H |
+| `koren` | upit je stigao do korena, koren ga je odobrio iz svog H i zahtev je dobio baš tu snagu |
+| `izvor` | isto, ali je i koren poslao upit Izvoru i dobio odobrenje |
+| `medjucvor` | odobrio čvor između ulaznog i korena |
+| `pokriven` | čekao je snagu iz ranijeg upita ili RELEASE-a, pa svoj upit nije poslat |
+| `druga_snaga` | upit je poslat, ali je zahtev odobren iz druge snage (RELEASE ili odgovor na drugi upit) |
+| `bez_putanje` | odobren, ali zapisi nedostaju ili se ne slažu |
+
+Odbijeni, istekli, izgubljeni i prekinuti zahtevi se broje posebno i ne ulaze u kašnjenje. Svi
+programi moraju da rade na istom računaru, jer se zapisi porede i po vremenu (`GetTickCount64`).
+
+Trag čuva i `odgovor_req_id`: ID pozitivnog odgovora roditelja pri čijoj obradi je zahtev odobren,
+ili 0 ako je snagu oslobodio drugi događaj. Za `medjucvor`, `koren` i `izvor` on na svakoj vezi mora
+da bude jednak `up_req_id`. Inače zahtev nije čekao odgovor na svoj upit, pa ide u `druga_snaga`.
+Tragovi bez te kolone se učitavaju uz upozorenje, a zahtevi sa upitom u njima su `bez_putanje`.
+
+Isti zahtev Potrošača ne sme da se pojavi dvaput u ulaznim CSV-ovima, a izlazni fajl mora da bude
+različit od svih ulaznih.
+
+Uz `--cilj` izlazni kod je 3 ako neki ulazni agregator nema bar `--najmanje` uzoraka u toj grupi
+ili ako nedostaje ulazni zapis nekog odobrenog zahteva, pa merenje treba ponoviti. Pod opterećenjem
+su `pokriven` i `druga_snaga` očekivano velike grupe, jer zahtevi tada dele snagu iz ranijih upita i
+RELEASE-a. Zato je za `koren` i `izvor` bolje manje uređaja sa više zahteva. `--zahtev` ispisuje trag jednog zahteva kroz sve nivoe:
+
+```
+Putanje.exe --koren 1 --potrosac potrosac.csv --trag trag_1.csv --trag trag_2.csv --trag trag_3.csv --trag trag_4.csv --cilj koren --najmanje 100
+Putanje.exe --koren 1 --potrosac potrosac.csv --trag trag_1.csv --trag trag_2.csv --trag trag_3.csv --trag trag_4.csv --zahtev 1051:1
+```
+
+To su fajlovi koje `alati\stablo.bat` uz `TRAG=1` ostavlja u folderu `rezultati\`. Rezultati malih
+scenarija (T4), poređenje dodela i primer traga su u [TESTIRANJE.md](TESTIRANJE.md).
 
 ## Build
 

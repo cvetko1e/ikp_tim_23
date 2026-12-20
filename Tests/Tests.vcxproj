@@ -65,6 +65,7 @@
     <ClCompile Include="test_uredjaj.cpp" />
     <ClCompile Include="test_statistika.cpp" />
     <ClCompile Include="test_izvestaj.cpp" />
+    <ClCompile Include="test_putanja.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Common\Common.vcxproj">

@@ -843,18 +843,40 @@ TEST(Obrada_TragUCsv)
     fclose(f);
     DeleteFileA(putanja);
     PROVERI(procitano > 0);
-    PROVERI(strcmp("vreme_ms,cvor,posiljalac,req_id,snaga_w,odluka,razlog,up_req_id,cekao\n"
-                   "1000020,7,1001,1,10000,odobreno,OK,1,1\n"
-                   "1000020,7,9,5,8000,odobreno,OK,0,0\n"
-                   "1000020,7,1002,1,100001,odbijeno,BUDZET,0,0\n",
+    PROVERI(strcmp("vreme_ms,cvor,posiljalac,req_id,snaga_w,odluka,razlog,up_req_id,cekao,odgovor_req_id\n"
+                   "1000020,7,1001,1,10000,odobreno,OK,1,1,1\n"
+                   "1000020,7,9,5,8000,odobreno,OK,0,0,0\n"
+                   "1000020,7,1002,1,100001,odbijeno,BUDZET,0,0,0\n",
                    tekst) == 0);
+    Oslobodi(&c);
+}
+
+/// Zahtev ima svoj upit, ali može da ga odobri RELEASE pre odgovora roditelja.
+TEST(Trag_ReleasePreOdgovora)
+{
+    Ispitni c;
+    PROVERI(PripremiPovezan(&c, 100000, 0));
+    Zatrazi(&c, UREDJAJ_B, 1, 10000, 5000);
+    PROVERI(Upitano(&c, 1, 10000, 4700));
+    Odgovor(&c, 1, 10000);
+    PROVERI(Odgovoreno(&c, UREDJAJ_B, 1, Razlog::OK, 10000));
+    Zatrazi(&c, UREDJAJ_A, 1, 10000, 5000);
+    PROVERI(Upitano(&c, 2, 10000, 4700));
+    Vrati(&c, UREDJAJ_B, 1, 0);
+    PROVERI(Odgovoreno(&c, UREDJAJ_A, 1, Razlog::OK, 10000));
+    PROVERI_JEDNAKO(2, c.o.trag.broj);
+    PROVERI_JEDNAKO(1, c.o.trag.zapisi[0].odgovor_req_id);
+    PROVERI_JEDNAKO(2, c.o.trag.zapisi[1].up_req_id);
+    PROVERI_JEDNAKO(0, c.o.trag.zapisi[1].odgovor_req_id);
+    Odgovor(&c, 2, 10000);
+    PROVERI(Vraceno(&c, 10000));
     Oslobodi(&c);
 }
 
 /// Pun trag samo broji nove zapise, a isključen ne radi ništa.
 TEST(Trag_PunIIskljucen)
 {
-    const ZapisTraga z = {T0, 1001, 1, 500, Razlog::OK, false, 0};
+    const ZapisTraga z = {T0, 1001, 1, 500, Razlog::OK, false, 0, 0};
     Trag t;
     PROVERI(Trag_Inicijalizuj(&t, 2));
     for (int i = 0; i < 5; ++i) {

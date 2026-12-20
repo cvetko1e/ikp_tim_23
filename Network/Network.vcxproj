@@ -47,6 +47,7 @@
     <ClInclude Include="soketi.h" />
     <ClInclude Include="uredjaj.h" />
     <ClInclude Include="izvestaj.h" />
+    <ClInclude Include="putanja.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="izvor.cpp" />
@@ -61,6 +62,7 @@
     <ClCompile Include="soketi.cpp" />
     <ClCompile Include="uredjaj.cpp" />
     <ClCompile Include="izvestaj.cpp" />
+    <ClCompile Include="putanja.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Common\Common.vcxproj">

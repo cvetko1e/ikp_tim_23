@@ -14,6 +14,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Potrosac", "Potrosac\Potros
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Tests", "Tests\Tests.vcxproj", "{ABD08D7B-8B3D-4B82-A901-C38F3AD5E640}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Putanje", "Putanje\Putanje.vcxproj", "{F8E7E673-2642-43D0-AEF4-D72C85F79528}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -44,6 +46,10 @@ Global
 		{ABD08D7B-8B3D-4B82-A901-C38F3AD5E640}.Debug|x64.Build.0 = Debug|x64
 		{ABD08D7B-8B3D-4B82-A901-C38F3AD5E640}.Release|x64.ActiveCfg = Release|x64
 		{ABD08D7B-8B3D-4B82-A901-C38F3AD5E640}.Release|x64.Build.0 = Release|x64
+		{F8E7E673-2642-43D0-AEF4-D72C85F79528}.Debug|x64.ActiveCfg = Debug|x64
+		{F8E7E673-2642-43D0-AEF4-D72C85F79528}.Debug|x64.Build.0 = Debug|x64
+		{F8E7E673-2642-43D0-AEF4-D72C85F79528}.Release|x64.ActiveCfg = Release|x64
+		{F8E7E673-2642-43D0-AEF4-D72C85F79528}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

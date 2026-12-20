@@ -51,13 +51,13 @@ static void Iskljuci(Obrada* o, Klijent* k)
 
 /// Šalje konačan odgovor na zahtev i beleži ga u trag.
 static void Odgovori(Obrada* o, const ZahtevKlijenta* z, Razlog razlog, uint64_t sada_ms,
-                     Red* izlaz)
+                     Red* izlaz, uint32_t odgovor_req_id = 0)
 {
     const bool odobreno = razlog == Razlog::OK;
     ++(odobreno ? o->brojaci.odobreno : o->brojaci.odbijeno);
 
     const ZapisTraga zapis = {sada_ms, z->id_klijenta, z->req_id, z->snaga,
-                              razlog,  z->cekao,       z->up_req_id};
+                              razlog,  z->cekao,       z->up_req_id, odobreno ? odgovor_req_id : 0u};
     Trag_Dodaj(&o->trag, &zapis);
 
     Poruka p = Poruka_Napravi(TipPoruke::POWER_RESP);
@@ -88,9 +88,10 @@ static bool Dodeli(Obrada* o, const ZahtevKlijenta* z)
 
 /// Odobrava zahtev koji staje u H. Ako odobrenje ne može da se upiše, zahtev se odbija, jer bi
 /// snaga bez zapisa bila izgubljena.
-static void Odobri(Obrada* o, const ZahtevKlijenta* z, uint64_t sada_ms, Red* izlaz)
+static void Odobri(Obrada* o, const ZahtevKlijenta* z, uint64_t sada_ms, Red* izlaz,
+                   uint32_t odgovor_req_id = 0)
 {
-    Odgovori(o, z, Dodeli(o, z) ? Razlog::OK : Razlog::BUDZET, sada_ms, izlaz);
+    Odgovori(o, z, Dodeli(o, z) ? Razlog::OK : Razlog::BUDZET, sada_ms, izlaz, odgovor_req_id);
 }
 
 /// Šalje roditelju upit za `deficit` zbog zahteva `z` i upisuje njegov up_req_id. Vraća razlog
@@ -149,7 +150,8 @@ static void UkloniZahteve(Obrada* o, const IdVeze& veza)
 
 /// Prolazi listu čekanja posle svake promene raspoložive snage. Od početka odobrava redom dok
 /// prvi zahtev staje u H, a zatim sa kraja odbija ono što više nije pokriveno ni sa H ni sa R.
-static void ObradiListu(Obrada* o, uint64_t sada_ms, Red* izlaz)
+/// Samo pozitivan POWER_RESP prosleđuje svoj id za trag odobrenja.
+static void ObradiListu(Obrada* o, uint64_t sada_ms, Red* izlaz, uint32_t odgovor_req_id = 0)
 {
     ListaCvor* prvi = Lista_Prvi(&o->cekanje);
     while (prvi != nullptr) {
@@ -162,7 +164,7 @@ static void ObradiListu(Obrada* o, uint64_t sada_ms, Red* izlaz)
         if (istekao) {
             Odgovori(o, &z, Razlog::ROK, sada_ms, izlaz);
         } else {
-            Odobri(o, &z, sada_ms, izlaz);
+            Odobri(o, &z, sada_ms, izlaz, odgovor_req_id);
         }
         prvi = Lista_Prvi(&o->cekanje);
     }
@@ -422,7 +424,7 @@ static void ObradiPowerResp(Obrada* o, const Poruka* p, uint64_t sada_ms, Red* i
     }
     o->R -= upit.trazeno;
     o->H += resp->snaga;
-    ObradiListu(o, sada_ms, izlaz);
+    ObradiListu(o, sada_ms, izlaz, resp->odobreno ? resp->req_id : 0u);
     VratiVisak(o, izlaz);
 }
 

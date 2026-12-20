@@ -21,6 +21,7 @@ struct ZapisTraga {
     Razlog   razlog;         ///< OK = odobreno
     bool     cekao;          ///< bio je u listi čekanja; uz up_req_id = 0 znači da nov upit nije trebao
     uint32_t up_req_id;      ///< upit poslat zbog ovog zahteva; 0 ako nije poslat
+    uint32_t odgovor_req_id; ///< odgovor roditelja pri čijoj obradi je odobren; 0 = drugi događaj
 };
 
 struct Trag {

@@ -24,7 +24,7 @@ NETWORK=(Network/*.cpp)
 
 echo "== Tests"
 "$CXX" "${FLAGS[@]}" "${COMMON[@]}" "${NETWORK[@]}" Tests/*.cpp -o "$OUT/Tests.exe" "${LIBS[@]}"
-for program in Agregator Izvor Potrosac; do
+for program in Agregator Izvor Potrosac Putanje; do
   echo "== $program"
   "$CXX" "${FLAGS[@]}" "${COMMON[@]}" "${NETWORK[@]}" "$program"/*.cpp -o "$OUT/$program.exe" "${LIBS[@]}"
 done

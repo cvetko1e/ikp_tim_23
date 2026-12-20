@@ -7,8 +7,8 @@
  *
  * Niti jednog čvora: T_accept i T_io × k (Mreza, K7), T_send (Slanje, K8), T_roditelj i
  * T_tajmer (K9) i T_obrada. T_obrada je Aleksin deo (A4, A5): čvor je pokreće kao funkciju niti
- * iz CvorPodesavanja i daje joj ObradaOkruzenje. Dok A4 nije gotov, koristi se privremena
- * obrada (privremena_obrada.h) koja radi samo sa vezama.
+ * iz CvorPodesavanja i daje joj ObradaOkruzenje. Agregator koristi pravu obradu (obrada.h), a
+ * testovi čvora pojednostavljenu, samo sa vezama (Tests/privremena_obrada.h).
  *
  * Ugovor za funkciju T_obrada:
  * - uzima događaje iz `ulaz` (Red_Uzmi) dok ne dobije SHUTDOWN, koji je uvek poslednji;
@@ -16,7 +16,7 @@
  * - za svaki DISCONNECT i PARENT_DOWN stavi tačno jedan ZATVORI za tu vezu, a posle
  *   PARENT_DOWN pozove Roditelj_PonovoPovezi(roditelj, &p.veza). Prava obrada (A5) to radi
  *   tek 2 s posle PARENT_DOWN (KARANTIN, DIZAJN „Prekid veze“), pa T_roditelj sam ne čeka:
- *   na poziv odmah pokušava, a posle neuspeha svake 1 s. Privremena obrada ga poziva odmah;
+ *   na poziv odmah pokušava, a posle neuspeha svake 1 s. Obrada iz testova ga poziva odmah;
  * - posle SHUTDOWN-a zatvori `izlaz` (Red_Zatvori) i vrati se (korak 3).
  *
  * Gašenje, Cvor_Zaustavi (PODELA 5.5):

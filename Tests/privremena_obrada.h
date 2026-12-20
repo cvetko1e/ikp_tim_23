@@ -1,10 +1,10 @@
 #pragma once
 /**
  * @file privremena_obrada.h
- * Pojednostavljena T_obrada (K9) za testove čvora (test_cvor.cpp). Radi samo sa vezama, bez
- * budžeta, pa se povezivanje, registracija, ponovno povezivanje i gašenje (PODELA_RADA K9 i
- * 5.1) proveravaju nezavisno od pravila budžeta. Agregator od K11 koristi pravu obradu
- * (obrada.h, A4 i A5).
+ * Pojednostavljena T_obrada (K9), samo za testove čvora (test_cvor.cpp), pa je u projektu Tests,
+ * a ne u rešenju. Radi samo sa vezama, bez budžeta, pa se povezivanje, registracija, ponovno
+ * povezivanje i gašenje (PODELA_RADA K9 i 5.1) proveravaju nezavisno od pravila budžeta.
+ * Agregator koristi pravu obradu (obrada.h, A4 i A5).
  *
  * Šta radi:
  * - PARENT_UP: pamti vezu ka roditelju, stanje CEKA_ACK;

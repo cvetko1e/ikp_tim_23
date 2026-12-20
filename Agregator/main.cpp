@@ -112,10 +112,11 @@ bool IspisiZavrsnoStanje(Obrada* o, const Cvor* c)
            static_cast<unsigned long long>(b.gresaka_protokola),
            static_cast<unsigned long long>(b.odbijenih_registracija));
     printf("Mreza: prihvaceno veza %lld, poruka primljeno %lld, predato za slanje %lld, prekida %lld, "
-           "sporih klijenata %lld. Roditelj: %lld povezivanja.\n",
+           "sporih klijenata %lld. Roditelj: %lld pokusaja, %lld povezivanja.\n",
            static_cast<long long>(c->mreza.prihvaceno), static_cast<long long>(c->mreza.primljeno),
            static_cast<long long>(c->slanje.poruka), static_cast<long long>(c->mreza.prekida),
            static_cast<long long>(c->slanje.prekinuto_sporih),
+           static_cast<long long>(c->roditelj.pokusaja),
            static_cast<long long>(c->roditelj.povezivanja));
     printf("Prekrsaja: %llu, invarijante: %s\n", static_cast<unsigned long long>(b.prekrsaja),
            invarijante ? "vaze" : "NE VAZE");

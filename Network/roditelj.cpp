@@ -49,16 +49,43 @@ Poruka Registracija(const RoditeljPodesavanja& pod, const IdVeze& id)
     return p;
 }
 
-/// Pokušava povezivanje do gašenja. Posle uspeha čeka zahtev T_obrada, a posle greške pauzu.
+/// PODELA 5.1: ako roditelj odmah odbije dete, do novog pokušaja čeka se samo ostatak
+/// razmaka od početka prethodnog pokušaja. Gašenje prekida čekanje.
+bool SacekajRazmak(const Roditelj* r, uint64_t prethodni_pocetak)
+{
+    for (;;) {
+        const uint64_t proslo = GetTickCount64() - prethodni_pocetak;
+        if (proslo >= r->pod.pauza_ms) {
+            // stop je mogao da stigne baš kada je čekanje isteklo
+            return WaitForSingleObject(r->stop, 0) == WAIT_TIMEOUT;
+        }
+        DWORD ostatak = static_cast<DWORD>(r->pod.pauza_ms - proslo);
+        if (ostatak == INFINITE) {
+            --ostatak;  // I za UINT32_MAX čekanje mora biti konačno.
+        }
+        if (WaitForSingleObject(r->stop, ostatak) != WAIT_TIMEOUT) {
+            return false;
+        }
+    }
+}
+
+/// Pokušava povezivanje do gašenja. Posle uspeha čeka zahtev T_obrada, a posle greške punu pauzu.
 unsigned __stdcall Roditelj_Petlja(void* arg)
 {
     Roditelj* r = static_cast<Roditelj*>(arg);
     const RoditeljPodesavanja& pod = r->pod;
     const HANDLE dogadjaji[] = {r->stop, r->ponovo};
+    bool prvi = true;
+    uint64_t prethodni_pocetak = 0;
     while (WaitForSingleObject(r->stop, 0) == WAIT_TIMEOUT) {
         const IdVeze nema = {INVALID_SOCKET, 0};
         PostaviTrenutnu(r, nema, true);
 
+        if (!prvi && !SacekajRazmak(r, prethodni_pocetak)) {
+            break;
+        }
+        prvi = false;
+        prethodni_pocetak = GetTickCount64();
         InterlockedIncrement64(&r->pokusaja);
         SOCKET s = Soket_Povezi(&pod.adresa, pod.connect_ms);
         if (s != INVALID_SOCKET) {

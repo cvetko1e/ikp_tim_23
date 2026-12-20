@@ -88,6 +88,46 @@ TEST(Konfig_AgregatorIspravno)
     PROVERI(strcmp(k.roditelj.ip, "127.0.0.1") == 0);
     PROVERI_JEDNAKO(5001, k.roditelj.port);
     PROVERI_JEDNAKO(Konst::PRAG_VISKA_PROCENAT, k.prag_viska_procenat);
+    PROVERI_JEDNAKO(0, k.trag[0]);
+    PROVERI_JEDNAKO(Konst::TRAG_NAJVISE, k.trag_najvise);
+}
+
+/// Trag za T2 (K11): putanja i broj zapisa, uz proveru granica.
+TEST(Konfig_AgregatorTrag)
+{
+    KonfigAgregatora k;
+    char greska[200] = "";
+    {
+        ARGV(A("Agregator.exe"), A("--id"), A("2"), A("--port"), A("6002"), A("--budzet"), A("50"),
+             A("--roditelj"), A("127.0.0.1:6001"), A("--trag"), A("trag_2.csv"),
+             A("--trag-najvise"), A("5000"));
+        PROVERI(Konfig_Agregator(argc, argv, &k, greska, sizeof(greska)));
+        PROVERI(strcmp(k.trag, "trag_2.csv") == 0);
+        PROVERI_JEDNAKO(5000, k.trag_najvise);
+    }
+    {
+        ARGV(A("Agregator.exe"), A("--id"), A("2"), A("--port"), A("6002"), A("--budzet"), A("50"),
+             A("--roditelj"), A("127.0.0.1:6001"), A("--trag-najvise"), A("0"));
+        PROVERI(!Konfig_Agregator(argc, argv, &k, greska, sizeof(greska)));
+        PROVERI(strstr(greska, "--trag-najvise") != nullptr);
+    }
+    {
+        ARGV(A("Agregator.exe"), A("--id"), A("2"), A("--port"), A("6002"), A("--budzet"), A("50"),
+             A("--roditelj"), A("127.0.0.1:6001"), A("--trag-najvise"), A("10000001"));
+        PROVERI(!Konfig_Agregator(argc, argv, &k, greska, sizeof(greska)));
+    }
+    {
+        ARGV(A("Agregator.exe"), A("--id"), A("2"), A("--trag"), A("--port"));
+        PROVERI(!Konfig_Agregator(argc, argv, &k, greska, sizeof(greska)));
+    }
+    {
+        char dugacka[300];
+        memset(dugacka, 'x', sizeof(dugacka) - 1);
+        dugacka[sizeof(dugacka) - 1] = '\0';
+        ARGV(A("Agregator.exe"), A("--trag"), dugacka);
+        PROVERI(!Konfig_Agregator(argc, argv, &k, greska, sizeof(greska)));
+        PROVERI(strstr(greska, "--trag") != nullptr);
+    }
 }
 
 TEST(Konfig_AgregatorPragNula)

@@ -1,9 +1,10 @@
 #pragma once
 /**
  * @file privremena_obrada.h
- * PRIVREMENA T_obrada (K9) dok Aleksina obrada (A4, A5) ne stigne u repozitorijum. Radi samo sa
- * vezama, bez budžeta, pa omogućava da se Agregator pokrene i da se provere povezivanje,
- * registracija, ponovno povezivanje i gašenje (PODELA_RADA K9 i 5.1).
+ * Pojednostavljena T_obrada (K9) za testove čvora (test_cvor.cpp). Radi samo sa vezama, bez
+ * budžeta, pa se povezivanje, registracija, ponovno povezivanje i gašenje (PODELA_RADA K9 i
+ * 5.1) proveravaju nezavisno od pravila budžeta. Agregator od K11 koristi pravu obradu
+ * (obrada.h, A4 i A5).
  *
  * Šta radi:
  * - PARENT_UP: pamti vezu ka roditelju, stanje CEKA_ACK;

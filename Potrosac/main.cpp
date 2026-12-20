@@ -217,6 +217,10 @@ bool Krug(const KonfigPotrosaca* k, uint32_t krug, bool* prosao)
         Izvestaj_Ispisi(stdout, &zbir, trajanje);
         // Sporom klijentu agregator namerno prekida vezu, pa T1 provera tada ne može da prođe.
         *prosao = k->spor_klijent ? ProveriSporog(uredjaji, n) : Izvestaj_Prolazi(&zbir);
+        if (!k->spor_klijent && zbir.ukupno.poslato > 0 && zbir.ukupno.odobreno == 0) {
+            // Provera gleda samo doslednost odgovora; ovo obično znači da stablo nema Izvor.
+            printf("Upozorenje: nijedan zahtev nije odobren (da li stablo ima Izvor i budzet?)\n");
+        }
         if (k->csv[0] != '\0') {
             if (Izvestaj_UpisiCsv(k->csv, krug, uredjaji, n, krug > 1)) {
                 printf("CSV: %s\n", k->csv);

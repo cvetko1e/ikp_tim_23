@@ -13,7 +13,7 @@ su u dokumentu PODELA_RADA.
 | `Izvor/` | program | Data destination, priključen na koren |
 | `Potrosac/` | program | simulator uređaja (Data source) |
 | `Tests/` | program | testovi svih struktura podataka i modula |
-| `alati/` | skripte | `build_mingw.sh` za brzu proveru bez Visual Studio-a |
+| `alati/` | skripte | `build_mingw.sh` za brzu proveru bez Visual Studio-a, `stablo.bat` pokreće celo stablo (K11) |
 
 `Common` ne zavisi od `Network`. Programi i testovi zavise od obe biblioteke.
 
@@ -21,19 +21,44 @@ su u dokumentu PODELA_RADA.
 
 ```
 Agregator.exe --id N --port P --budzet KW --roditelj IP:PORT [--prag-viska PROCENAT]
+              [--trag PUTANJA] [--trag-najvise N]
 ```
 
-Agregator se povezuje sa roditeljem (drugi Agregator ili Izvor) i ponavlja pokušaj svake 1 s.
-Posle prekida veze se sam ponovo poveže. Gasi se tasterom `q` ili sa Ctrl+C (uredno gašenje,
-DIZAJN.md). Dok Aleksina obrada (A4, A5) ne stigne, Agregator koristi privremenu obradu
-(`Network/privremena_obrada.h`): registruje decu i roditelja, ali ne raspoređuje snagu.
+Agregator se povezuje sa roditeljem (drugi Agregator ili Izvor). Između početaka dva pokušaja
+prođe najmanje 1 s, i kada roditelj odbije registraciju (dupli ID). Posle prekida veze se sam
+ponovo poveže, 2 s posle prekida. T_obrada je Aleksina obrada (A4, A5, `Common/obrada.h`):
+budžet, rokovi, prekidi i karantin. Gasi se tasterom `q` ili sa Ctrl+C (uredno gašenje,
+DIZAJN.md). Posle gašenja ispisuje završno stanje (B, H, U, R, W), brojače i proveru
+invarijanti. Uz `--trag` upisuje i trag zahteva za T2 (jedan red po zahtevu). Izlazni kod je 0
+pri urednom gašenju, a 3 ako je bilo prekršaja budžeta ili invarijante ne važe.
 
-Primer sa dva agregatora na jednom računaru (koren nema Izvor, pa samo pokušava da se poveže):
+Primer sa dva agregatora na jednom računaru (koren čeka Izvor i pokušava da se poveže):
 
 ```
 Agregator.exe --id 1 --port 6001 --budzet 100 --roditelj 127.0.0.1:6000
 Agregator.exe --id 2 --port 6002 --budzet 50 --roditelj 127.0.0.1:6001
 ```
+
+## Celo stablo (K11)
+
+`alati\stablo.bat [FOLDER_SA_EXE]` pokreće stablo iz PODELA_RADA, svaki program u svom
+prozoru: Izvor, koren (ID 1), Region 1 (ID 2) i Region 2 (ID 3) ispod korena, Podregion (ID 4)
+ispod Regiona 2 i Potrošač sa dve grupe uređaja. Prva polovina uređaja ide na Region 1, a
+ostali na Podregion, pa sve niti kreću zajedno (T1). Podrazumevani folder je `x64\Debug`.
+Portovi (6000–6004), budžeti, broj uređaja i zahteva podešavaju se na vrhu skripte, a `TRAG=1`
+uključuje trag na svakom agregatoru. CSV i tragovi idu u `rezultati\`. Potreban je Izvor iz
+A6 (T_prijem i T_ispis).
+
+Programi se pokreću redom, sa pauzom od 2 s između nivoa, da se svaki čvor registruje pre dece.
+Redosled nije obavezan, jer se čvorovi sami ponovo povezuju, ali uređaji bez registrovanog
+stabla dobijaju odbijanje `BEZ_RODITELJA`. Pre merenja u prozoru Izvora treba da se vide sva
+četiri agregatora. Prozori ostaju otvoreni posle izlaza, da se vidi završni izveštaj. Gasi se
+sa `q` u svakom prozoru, od listova ka Izvoru.
+
+Proba (MinGW, 100 uređaja po 100 zahteva, 1–20 kW): 2.268 odobreno i 7.732 odbijeno, bez
+izgubljenih i duplih, provera `DA`. Posle smirivanja Izvor prikazuje stanje u kom koren ima
+U = H(Region 1) + H(Region 2), Region 2 ima U = H(Podregion), a svuda je R = W = 0 i nema
+prekršaja (kriterijum T1). Stablo se sastavi i kada se programi pokrenu obrnutim redom.
 
 ## Pokretanje Potrošača
 

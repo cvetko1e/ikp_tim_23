@@ -32,6 +32,8 @@ constexpr uint32_t TX_MAX_B             = 64 * 1024;  ///< izlazni bafer veze pr
 constexpr uint32_t PRAG_VISKA_PROCENAT  = 30;         ///< podrazumevani prag vraćanja viška (H - U > 30% B)
 constexpr uint32_t RED_POCETNI          = 256;        ///< početni kapacitet ulaznog i izlaznog reda
 constexpr uint32_t RED_MAX              = 65536;      ///< najviše poruka u redu pre nego što Red_Stavi čeka
+constexpr uint32_t TRAG_NAJVISE         = 200000;     ///< zapisa traga za T2 (oko 6 MB), --trag-najvise
+constexpr uint32_t TRAG_NAJVISE_MAX     = 10000000;   ///< gornja granica za --trag-najvise
 
 // ID-jevi: čvorovi i uređaji imaju odvojene opsege, a grane stabla nepreklapajuće opsege uređaja.
 constexpr uint32_t ID_IZVORA            = 0;

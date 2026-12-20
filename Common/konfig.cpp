@@ -171,6 +171,7 @@ bool Konfig_Agregator(int argc, char** argv, KonfigAgregatora* k, char* greska, 
 {
     memset(k, 0, sizeof(*k));
     k->prag_viska_procenat = Konst::PRAG_VISKA_PROCENAT;
+    k->trag_najvise = Konst::TRAG_NAJVISE;
     bool ima_id = false, ima_port = false, ima_budzet = false, ima_roditelja = false;
 
     for (int i = 1; i < argc; ++i) {
@@ -210,6 +211,20 @@ bool Konfig_Agregator(int argc, char** argv, KonfigAgregatora* k, char* greska, 
             if ((v = UzmiVrednost(argc, argv, &i, greska, kap)) == nullptr) return false;
             if (!Konfig_ParsirajBroj(v, 0, 100, &k->prag_viska_procenat)) {
                 PostaviGresku(greska, kap, "--prag-viska mora biti od 0 do 100", v);
+                return false;
+            }
+        } else if (strcmp(opcija, "--trag") == 0) {
+            if ((v = UzmiVrednost(argc, argv, &i, greska, kap)) == nullptr) return false;
+            const size_t duzina = strlen(v);
+            if (duzina == 0 || duzina >= sizeof(k->trag)) {
+                PostaviGresku(greska, kap, "neispravna putanja za --trag", v);
+                return false;
+            }
+            memcpy(k->trag, v, duzina + 1);
+        } else if (strcmp(opcija, "--trag-najvise") == 0) {
+            if ((v = UzmiVrednost(argc, argv, &i, greska, kap)) == nullptr) return false;
+            if (!Konfig_ParsirajBroj(v, 1, Konst::TRAG_NAJVISE_MAX, &k->trag_najvise)) {
+                PostaviGresku(greska, kap, "--trag-najvise mora biti od 1 do 10000000", v);
                 return false;
             }
         } else {
@@ -386,10 +401,15 @@ const char* Konfig_Uputstvo(const char* program)
 {
     if (program != nullptr && strcmp(program, "Agregator") == 0) {
         return "Agregator.exe --id N --port P --budzet KW --roditelj IP:PORT [--prag-viska PROCENAT]\n"
-               "  --id          1-999, jedinstven u stablu\n"
-               "  --budzet      budzet dela mreze u kW (do tri decimale)\n"
-               "  --roditelj    adresa nadredjenog agregatora ili Izvora\n"
-               "  --prag-viska  0-100, podrazumevano 30 (0 = odmah vraca sav visak)\n";
+               "              [--trag PUTANJA] [--trag-najvise N]\n"
+               "  --id            1-999, jedinstven u stablu\n"
+               "  --budzet        budzet dela mreze u kW (do tri decimale)\n"
+               "  --roditelj      adresa nadredjenog agregatora ili Izvora\n"
+               "  --prag-viska    0-100, podrazumevano 30 (0 = odmah vraca sav visak)\n"
+               "  --trag          CSV sa jednim redom po zahtevu (T2), upisuje se pri gasenju\n"
+               "  --trag-najvise  koliko zahteva trag pamti, podrazumevano 200000\n"
+               "Izlazni kod: 0 uredno gasenje bez prekrsaja, 1 greska, 2 pogresni argumenti,\n"
+               "3 prekrsaj budzeta ili invarijante ne vaze pri gasenju.\n";
     }
     if (program != nullptr && strcmp(program, "Izvor") == 0) {
         return "Izvor.exe --port P --ukupno KW [--kasnjenje-ms N]\n"

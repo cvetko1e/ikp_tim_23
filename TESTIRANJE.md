@@ -1,8 +1,7 @@
 # Testiranje sa pravim programima
 
-Rezultati malih scenarija T4, poređenje dodela i trag jednog zahteva (zadatak A7). Scenariji i
-očekivani ishodi su iz dokumenta PODELA_RADA, odeljak 6. Konačna merenja za stress testove i UMDH
-nisu ovde.
+Rezultati malih scenarija T4, poređenje dodela, trag jednog zahteva i stress test 2. Scenariji i
+očekivani ishodi su iz dokumenta PODELA_RADA, odeljak 6. Stress test 1 i UMDH nisu ovde.
 
 ## Uslovi
 
@@ -37,7 +36,7 @@ ID-jevi: 1 je koren, 2 Region 1, 3 Region 2, 4 Podregion (ispod Regiona 2). Ure�
 | T4-A5 | 40 uređaja na obe grane, Izvor se nasilno ugasi usred rada i pokrene ponovo | stare poruke ne menjaju stanje, H deteta je jednako dodeli | 0 prekršaja, 0 grešaka protokola, dodele jednake na svim vezama | prolazi |
 | T4-Z | Region 1 drži svih 100 kW korena i **uredno** se ugasi, a Region 2 traži 100 kW | nema preklapanja | Region 2 dobija snagu 2,02–2,03 s pošto je uređaj prestao da je koristi | prolazi |
 | T4-Z | isto, ali se Region 1 **nasilno** ugasi | nema preklapanja | 2,03–2,06 s | prolazi |
-| T4-Z | opoziv odložen preko 2 s | izmeriti trajanje preklapanja | | nije urađeno |
+| T4-Z | isto, ali uređaj na Regionu 1 ne čita poruke, pa opoziv vidi tek posle 0,5, 4,5 i 9,5 s | preklapanje postoji kada opoziv kasni više od 2 s (poznato ograničenje) | preklapanja nema, pa 2,5 s, pa 7,5 s (vidi Odložen opoziv) | izmereno |
 | T4-K1 | Izvor → 1 → 2, B Regiona 20.000 kW. Na Regionu 100 uređaja po 100 zahteva od 1 do 20 kW | svi odgovori stižu | 10.000 od 10.000, p99 2,91–3,37 ms | prolazi |
 | T4-K1 | isto, dok na istom Regionu spor klijent (`--spor`, 10.000 zahteva) ne čita odgovore | ostali napreduju, spor klijent se odvaja (bafer preko 64 KB ili 5 s bez pražnjenja) | ostalih 100 uređaja: 10.000 od 10.000, p99 3,21–3,35 ms. Spor klijent je odvojen u sva tri pokretanja (`sporih klijenata 1`) | prolazi |
 | T4-K2 | Drugi agregator sa ID-jem 2 ispod korena dok pravi agregator 2 radi, 7 s | `DUPLI_ID` samo za novu vezu, pravi agregator 2 radi dalje, bez povezivanja u krug | 4 odbijene registracije za 7 s, novi pokušaj oko 2 s posle prekida. Uređaji na pravom agregatoru 2: 1.000 od 1.000 odobreno | prolazi |
@@ -73,6 +72,35 @@ dokazuju testovi bez soketa:
 Pun red i dvostruko zatvaranje se sa pravim programima ne vide spolja. U svim pokretanjima T4-K
 svaki proces je izašao sam, sa očekivanim izlaznim kodom (0, odnosno 3 za Potrošač čiji test nije
 završen), bez pada i bez preostalih procesa.
+
+## Odložen opoziv (T4-Z)
+
+Karantin od 2 s pretpostavlja da uređaji redovno čitaju poruke (DIZAJN, Prekid veze, Ograničenje).
+Ovde je ta pretpostavka namerno prekršena, da se izmeri koliko traje preklapanje.
+
+**Tok:** koren ima 100 kW. Uređaj A na Regionu 1 dobije svih 100 kW i prestane da čita (`--spor`).
+Region 1 se zatim ugasi, a uređaj B na Regionu 2 stalno traži 100 kW. Vremena su od gašenja Regiona 1,
+opseg iz tri pokretanja:
+
+| Region 1 ugašen | A prestaje da koristi snagu | B dobija snagu | Obojica je koriste |
+|-|-|-|-|
+| uredno | 0,52–0,53 s | 2,11–2,14 s | 0 |
+| uredno | 4,52–4,53 s | 2,00–2,03 s | 2,50–2,52 s |
+| uredno | 9,53–9,55 s | 2,00–2,03 s | 7,52–7,53 s |
+| nasilno | 0,53–0,55 s | 2,03–2,08 s | 0 |
+| nasilno | 4,53 s | 2,00–2,05 s | 2,48–2,53 s |
+| nasilno | 9,53 s | 2,00–2,13 s | 7,41–7,53 s |
+
+- **Preklapanje traje koliko opoziv kasni, umanjeno za 2 s.** Dok kasni manje od 2 s, preklapanja
+  nema. Gornje granice nema: zavisi samo od toga kada uređaj ponovo počne da čita.
+- **Na osnovu čega je snaga ponovo dodeljena:** samo na osnovu isteka karantina. U tragu korena su svi
+  raniji zahtevi Regiona 2 odbijeni sa `BUDZET` (214 u 18 pokretanja), a nijedan nije odobren pre
+  2,00 s posle prekida.
+- **Koren to ne može da primeti.** Njegova evidencija je sve vreme ispravna i prijavljuje 0 prekršaja.
+  Preklapanje se vidi samo poređenjem CSV-ova oba uređaja (`odgovor_ms` i `kraj_ms`).
+
+Tokom preklapanja su uređaji zajedno koristili 200 kW uz budžet od 100 kW.
+Rešenje bi bilo ograničeno trajanje odobrenja (Potencijalna unapređenja).
 
 ## Dodela roditelja i H deteta
 
@@ -116,6 +144,114 @@ Raspodela svih 3.535 odobrenih zahteva iz ovog merenja:
 | `druga_snaga` | 478 |
 | `bez_putanje` | 0 |
 
+## Stress test 2: vreme odobravanja
+
+Meri se koliko uređaj čeka odobrenje kada ga daje ulazni agregator, koren ili Izvor, sa Regiona 1
+(dubina do korena 2) i sa Podregiona (dubina 3). Kod je `main` (`faaaf89`), v142 Release x64.
+
+**Postavka:** celo stablo, Izvor i koren sa 9.000 kW, ostali čvorovi sa 4.000 kW, zahtevi od 1 do
+5 kW. Budžeti su veliki da se ništa ne bi odbijalo. Pre merenja je pušteno 100 uređaja, da se napravi
+rezerva, i proveren je prikaz Izvora:
+
+| Slučaj | `--prag-viska` korena | ostali čvorovi | Početno stanje |
+|-|-|-|-|
+| ulazni agregator | 100 | 100 | rezerva na Regionu 1 i Podregionu |
+| koren | 100 | 0 | rezerva samo na korenu, ostali H = 0 |
+| Izvor | 0 | 0 | svi H = 0 |
+
+Sve je izmereno u tri kruga i rezultati su spojeni. Vremena su u milisekundama (QPC u Potrošaču), a u
+tabele ulaze samo zahtevi sa dokazanom putanjom.
+
+### Bez opterećenja
+
+Jedan uređaj na jednoj grani, 1.000 zahteva po krugu. Svi zahtevi su završili u ciljnoj grupi.
+
+| Odobrava | Ulaz | Uzoraka | p50 | p95 | p99 | max |
+|-|-|-|-|-|-|-|
+| ulazni agregator | Region 1 | 3.000 | 0,146 | 0,216 | 0,249 | 1,016 |
+| ulazni agregator | Podregion | 3.000 | 0,141 | 0,210 | 0,241 | 0,364 |
+| koren | Region 1 | 3.000 | 0,362 | 0,452 | 0,500 | 3,561 |
+| koren | Podregion | 3.000 | 0,571 | 0,695 | 0,753 | 10,511 |
+| Izvor | Region 1 | 3.000 | 0,421 | 0,617 | 0,679 | 5,668 |
+| Izvor | Podregion | 3.000 | 0,598 | 0,849 | 0,906 | 2,043 |
+
+### Pod opterećenjem, 10 uređaja po 1.000 zahteva
+
+| Odobrava | Ulaz | Uzoraka | p50 | p95 | p99 | max |
+|-|-|-|-|-|-|-|
+| ulazni agregator | Region 1 | 15.000 | 0,209 | 0,332 | 0,417 | 6,050 |
+| ulazni agregator | Podregion | 15.000 | 0,211 | 0,338 | 0,421 | 8,815 |
+| koren | Region 1 | 8.283 | 0,366 | 0,519 | 0,599 | 15,404 |
+| koren | Podregion | 7.685 | 0,555 | 0,746 | 0,828 | 16,035 |
+| Izvor | Region 1 | 3.026 | 0,510 | 0,659 | 0,759 | 23,508 |
+| Izvor | Podregion | 6.340 | 0,685 | 0,880 | 0,958 | 16,460 |
+
+### Pod opterećenjem, 100 uređaja po 100 zahteva
+
+| Odobrava | Ulaz | Uzoraka | p50 | p95 | p99 | max |
+|-|-|-|-|-|-|-|
+| ulazni agregator | Region 1 | 14.843 | 0,545 | 1,159 | 1,414 | 1,891 |
+| ulazni agregator | Podregion | 14.881 | 0,498 | 1,110 | 1,388 | 1,853 |
+| koren | Region 1 | 888 | 0,508 | 1,501 | 1,803 | 1,905 |
+| koren | Podregion | 797 | 0,742 | 1,485 | 1,672 | 1,816 |
+| Izvor | Region 1 | 509 | 0,787 | 1,503 | 1,642 | 3,624 |
+| Izvor | Podregion | 1.072 | 0,858 | 1,574 | 1,798 | 1,898 |
+
+### Svi zahtevi po grupama
+
+Po 30.000 zahteva u svakom redu. Nema odbijenih, isteklih, izgubljenih ni zahteva bez dokazane putanje.
+
+| Slučaj | Uređaja | ciljna grupa | `pokriven` | `druga_snaga` | ostalo |
+|-|-|-|-|-|-|
+| ulazni agregator | 10 | 30.000 | 0 | 0 | 0 |
+| ulazni agregator | 100 | 29.724 | 135 | 126 | 15 (`izvor`) |
+| koren | 10 | 15.968 | 5.883 | 8.149 | 0 |
+| koren | 100 | 1.685 | 18.599 | 9.710 | 6 (`izvor`) |
+| Izvor | 10 | 9.366 | 8.379 | 12.255 | 0 |
+| Izvor | 100 | 1.581 | 17.888 | 10.531 | 0 |
+
+Sa više uređaja zahtevi sve češće dele snagu iz tuđih upita i povrata, pa sve manje njih zaista čeka
+odgovor na svoj upit.
+
+### Opterećenje računara
+
+Proseci iz PerfMon brojača, na svake 1 s. „Mirno“ je stanje kada stablo radi, a uređaja nema.
+
+| Slučaj | Opterećenje | CPU ceo računar | TCP segmenata/s | Promena konteksta/s: sistem | naši programi | Niti | Memorija |
+|-|-|-|-|-|-|-|-|
+| ulazni agregator | mirno | 13,2% | 136 | 31.269 | 399 | 35 | 31 MB |
+| ulazni agregator | 10 uređaja | 13,9% | 3.398 | 26.670 | 2.254 | 50 | 33 MB |
+| ulazni agregator | 100 uređaja | 17,5% | 9.516 | 38.257 | 3.799 | 140 | 37 MB |
+| koren | mirno | 12,8% | 40 | 20.848 | 398 | 35 | 31 MB |
+| koren | 10 uređaja | 15,5% | 5.646 | 46.696 | 3.575 | 50 | 33 MB |
+| koren | 100 uređaja | 13,5% | 11.165 | 48.561 | 4.900 | 140 | 37 MB |
+| Izvor | mirno | 12,4% | 59 | 26.027 | 395 | 35 | 31 MB |
+| Izvor | 10 uređaja | 12,1% | 7.307 | 36.933 | 4.208 | 50 | 33 MB |
+| Izvor | 100 uređaja | 10,9% | 12.911 | 31.575 | 5.609 | 140 | 37 MB |
+
+Niti i memorija su zbir za Izvor, četiri agregatora i Potrošač. CPU, TCP i prva kolona promena
+konteksta su za ceo računar, na kom su tokom merenja radili i drugi programi: zato je i „mirno“ oko
+13%. Broj niti, memorija i broj handle-ova agregatora tokom opterećenja se ne menjaju.
+
+### Zaključak
+
+- **Svaki agregator na putu do korena dodaje oko 0,2 ms.** Bez opterećenja p50 je 0,14 ms lokalno,
+  0,36 ms do korena sa Regiona 1 i 0,57 ms sa Podregiona. Upit Izvoru dodaje još 0,03–0,06 ms, što je
+  manje od razlike između krugova.
+- **Rezerva se isplati:** lokalno odobrenje sa Podregiona je oko četiri puta brže nego preko korena.
+- **I pod opterećenjem p99 je ispod 2 ms,** a rok je 5 s.
+
+### Napomene
+
+- **Razlike između krugova.** p50 istog merenja nije isti u svakom krugu: najveća razlika bez
+  opterećenja je 0,78 prema 0,46 ms (Izvor sa Podregiona). Najveća vremena, do 23,5 ms, su retki
+  pojedinačni slučajevi. Računar nije bio rezervisan samo za merenje. Za konačni izveštaj
+  merenje treba ponoviti sa ugašenim ostalim programima.
+- **Broj uzoraka.** Najmanji broj još nije dogovoren. Sa 10 uređaja svaka grupa ima bar 3.000 uzoraka
+  u tri kruga, ali za Izvor sa Regiona 1 dva kruga su pojedinačno imala manje od 1.000 (744 i 947).
+- **Provera.** Grupe i percentili su izračunati i odvojenom skriptom, za svih 198.000 zahteva, sa istim
+  rezultatom. Prekršaja budžeta nije bilo.
+
 ## Kako ponoviti
 
 Celo stablo: u `alati\stablo.bat` postaviti `TRAG=1` i pokrenuti ga. Kada se Potrošač završi i
@@ -135,6 +271,13 @@ Potrosac.exe --agregator 127.0.0.1:6002 --prvi-id 1030 --snaga 120
 
 Za T4-A3 Izvoru dodati `--kasnjenje-ms 6000` i povezati četiri agregatora u niz. Nasilno gašenje
 je `taskkill /F /PID`.
+
+Za odložen opoziv (T4-Z) uređaj A se pokreće ovako, sa N = 1000, 5000 ili 10000, a Region 1 se gasi oko
+0,5 s kasnije:
+
+```
+Potrosac.exe --agregator 127.0.0.1:6002 --prvi-id 1000 --snaga 100 --zadrzavanje-ms 60000 --spor --spor-ms N --csv a.csv
+```
 
 Za T4-K1 (Izvor na 7000, koren ID 1 na 7001, Region ID 2 na 7002 sa budžetom 20000):
 

@@ -43,13 +43,20 @@
     <ClInclude Include="stablo.h" />
     <ClInclude Include="konstante.h" />
     <ClInclude Include="hashmap.h" />
+    <ClInclude Include="obrada.h" />
+    <ClInclude Include="trag.h" />
     <ClInclude Include="konfig.h" />
     <ClInclude Include="kruzni_bafer.h" />
     <ClInclude Include="red.h" />
+    <ClInclude Include="bajt_bafer.h" />
+    <ClInclude Include="tajmer.h" />
+    <ClInclude Include="statistika.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="tipovi.cpp" />
     <ClCompile Include="hashmap.cpp" />
+    <ClCompile Include="obrada.cpp" />
+    <ClCompile Include="trag.cpp" />
     <ClCompile Include="konfig.cpp" />
     <ClCompile Include="izvor_stanje.cpp" />
     <ClCompile Include="karantin.cpp" />
@@ -57,6 +64,9 @@
     <ClCompile Include="kruzni_bafer.cpp" />
     <ClCompile Include="stablo.cpp" />
     <ClCompile Include="red.cpp" />
+    <ClCompile Include="bajt_bafer.cpp" />
+    <ClCompile Include="tajmer.cpp" />
+    <ClCompile Include="statistika.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

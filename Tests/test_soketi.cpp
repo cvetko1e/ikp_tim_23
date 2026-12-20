@@ -112,6 +112,49 @@ TEST(Soket_PodesavanjaIDvosmerniPrenos)
     ProveriPrenos(server.s, klijent.s);
 }
 
+/// Mali prijemni bafer (spor klijent) važi od početka veze: druga strana može da preda kernelu
+/// samo ograničenu količinu podataka koje klijent ne čita, pa ostatak čeka u njenom baferu.
+TEST(Soket_PoveziSaMalimPrijemnimBaferom)
+{
+    TestSoket slusa{Soket_Slusaj(0, Konst::LISTEN_RED)};
+    PROVERI(slusa.s != INVALID_SOCKET);
+    const AdresaIpPort adresa = {"127.0.0.1", Soket_LokalniPort(slusa.s)};
+    TestSoket klijent{Soket_Povezi(&adresa, 1000, 4096)};
+    PROVERI(klijent.s != INVALID_SOCKET);
+    PROVERI_JEDNAKO(1, CekajCitanje(slusa.s, 1));
+    TestSoket server{Soket_Prihvati(slusa.s)};
+    PROVERI(server.s != INVALID_SOCKET);
+
+    int velicina = 0;
+    int duzina = static_cast<int>(sizeof(velicina));
+    PROVERI_JEDNAKO(0, getsockopt(klijent.s, SOL_SOCKET, SO_RCVBUF,
+                                  reinterpret_cast<char*>(&velicina), &duzina));
+    PROVERI_JEDNAKO(4096, velicina);
+    ProveriPodesavanja(klijent.s);
+
+    // Server šalje dok kernel prima; klijent ne čita. Bez SO_RCVBUF Windows bi povećavao
+    // prijemni prozor i primio višestruko više.
+    char blok[1024] = {};
+    uint32_t predato = 0;
+    const ULONGLONG rok = GetTickCount64() + 2000;
+    while (predato < 8u * 1024 * 1024 && GetTickCount64() < rok) {
+        const int n = send(server.s, blok, static_cast<int>(sizeof(blok)), 0);
+        if (n == SOCKET_ERROR) {
+            PROVERI_JEDNAKO(WSAEWOULDBLOCK, WSAGetLastError());
+            Sleep(10);  // da prozor klijenta stigne da se objavi
+            const int opet = send(server.s, blok, static_cast<int>(sizeof(blok)), 0);
+            if (opet == SOCKET_ERROR) {
+                break;
+            }
+            predato += static_cast<uint32_t>(opet);
+            continue;
+        }
+        predato += static_cast<uint32_t>(n);
+    }
+    PROVERI(predato > 0);
+    PROVERI(predato < 1024u * 1024);  // izmereno 72 KB; bez SO_RCVBUF višestruko više
+}
+
 /// Brzo odbijanje i istek roka su dozvoljeni, čekanje na sistemski rok nije.
 TEST(Soket_PoveziNaZatvorenPort)
 {

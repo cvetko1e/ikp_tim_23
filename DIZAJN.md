@@ -114,7 +114,7 @@ Sistem čine tri konzolne aplikacije: **Potrošač** (simulator uređaja), **Agr
    - od podređenog agregatora (`req_id = 0`): vraća se `snaga`, koja mora biti ≤ ukupno odobreno tom agregatoru iz HM1, inače je to greška protokola. Zatim `U −= snaga`.
 
    Zatim se ponovo prolazi kroz listu čekanja. Ako je lista prazna, a slobodne snage ima previše (npr. `H − U > 30% B`), višak se vraća roditelju (RELEASE sa `req_id = 0`). Dok neko čeka, višak se ne vraća, jer je ta snaga već uračunata za zahteve u listi.
-4. **TICK:** zahtevi iz liste čekanja kojima je prošao rok iz POWER_REQ dobijaju odbijanje (razlog ROK, `W −= r`). Upit čiji je rok prošao bez odgovora tretira se kao odbijen (vidi Rokovi po dubini stabla). Zapisi kojima je istekao karantin skidaju se iz reda karantina (vidi Prekid veze).
+4. **TICK:** zahtevi iz liste čekanja kojima je prošao rok iz POWER_REQ dobijaju odbijanje (razlog ROK, `W −= r`). Upit čiji je rok prošao bez odgovora tretira se kao odbijen (vidi Rokovi po dubini stabla). Zapisi kojima je istekao karantin skidaju se iz reda karantina (vidi Prekid veze). Isto se proverava i pre obrade svakog POWER_REQ i POWER_RESP, da odluka ne bi zavisila od toga kada je bio poslednji TICK.
 5. **Prekid veze klijenta** (uređaja ili podređenog agregatora): iz HM1 se uzme ukupno odobreno tom klijentu i upiše u red karantina. Taj iznos ostaje u U još 2 s, pa se tek onda oduzima. Odmah se brišu njegova odobrenja iz HM2 i zahtevi iz liste čekanja (`W −=` njihov zbir). Šta se dešava sa uređajima ispod podređenog agregatora opisano je u odeljku Prekid veze.
 6. **STATUS podređenog agregatora:** prosleđuje se naviše, do Izvora. Polja su u odeljku Format poruka.
 
@@ -162,7 +162,7 @@ Interne poruke (TICK, DISCONNECT, PARENT_DOWN, PARENT_UP, SHUTDOWN, ZATVORI, PRE
 
 | Polje | Tip | Bajtova | Opis |
 | --- | --- | --- | --- |
-| req_id | uint32 | 4 | jedinstven po vezi; uređaj broji od 1, agregator za upite naviše koristi svoj brojač `up_req_id` |
+| req_id | uint32 | 4 | strogo raste na istoj vezi i veći je od 0; uređaj broji od 1, agregator za upite naviše koristi svoj brojač `up_req_id`. Vrednost 0, ponovljena ili manja od prethodne je greška protokola i prekida vezu |
 | snaga | uint32 | 4 | traženo r u W, mora biti > 0 |
 | rok_ms | uint32 | 4 | za koliko ms pošiljalac mora da dobije odgovor |
 
@@ -247,7 +247,7 @@ PARENT_UP znači samo da je veza uspostavljena. T_obrada je smatra **aktivnom te
 
 - dodelu tog deteta svodi na 0 i vezu označi kao opozvanu;
 - sve dalje poruke sa opozvane veze odbacuje, osim DISCONNECT, na koji šalje ZATVORI (u karantin nema šta da ide, jer je dodela već 0);
-- opozvanu vezu ne računa pri proveri duplog ID-ja, pa dete može odmah ponovo da se prijavi.
+- opozvanu vezu ne računa pri proveri duplog ID-ja, pa dete može odmah ponovo da se prijavi. Isto važi za svaku vezu kojoj je poslat PREKINI, na primer zbog greške protokola.
 
 Podređeni agregator na REVOKE radi korake 1–3 i vezu više ne smatra aktivnom, a na PARENT_DOWN koji sledi radi korak 4, pa se posle 2 s ponovo povezuje. Ako REVOKE ne stigne pre prekida, PARENT_DOWN pokreće sva četiri koraka, pa je ishod isti. Zakasnele poruke stare veze prepoznaju se po identitetu veze i odbacuju. Tako se poništavanje spušta niz celo podstablo.
 
@@ -311,7 +311,7 @@ Redovi su zaštićeni sa `CRITICAL_SECTION` i dve `CONDITION_VARIABLE` (nije pra
 
 **Slanje bez blokiranja.** Svi soketi su neblokirajući, pa i `send()` u T_send. T_send uzima poruke iz izlaznog reda i dopisuje ih u **izlazni bafer te veze**. Zatim za svaku vezu sa neposlatim bajtovima poziva `send()` koliko soket primi. Ako `send()` vrati `WSAEWOULDBLOCK` ili pošalje samo deo, ostatak čeka u baferu, a T_send prelazi na sledeću vezu. Dok ima neposlatih bajtova, T_send čeka na `select()` sa `writefds` (samo te veze) najviše 10 ms, pa ponovo proverava izlazni red. Tako spor klijent zadržava samo svoje poruke.
 
-Ako izlazni bafer jedne veze pređe 64 KB ili se ne isprazni 5 s, klijent je prespor: T_send pozove `shutdown(s, SD_BOTH)`, a T_io vidi zatvorenu vezu i ide uobičajeni put prekida veze. `SO_SNDTIMEO` (timeout na blokirajućem `send()`) nije izabran. Spor klijent bi i dalje zaustavljao ostale do isteka timeout-a, a prema dokumentaciji WinSock-a soket posle isteka timeout-a ostaje u neodređenom stanju i ne sme dalje da se koristi.
+Ako izlazni bafer jedne veze pređe 64 KB ili se ne isprazni 5 s, klijent je prespor: T_send pozove `shutdown(s, SD_BOTH)` i probudi T_io niti preko njihovih UDP soketa. Lokalni `shutdown()` na Windows-u ne budi `select()` u drugoj niti, pa probuđena T_io pokuša `recv()` na svim svojim vezama. Na prekinutoj dobije `WSAESHUTDOWN` i ide uobičajeni put prekida veze. `SO_SNDTIMEO` (timeout na blokirajućem `send()`) nije izabran. Spor klijent bi i dalje zaustavljao ostale do isteka timeout-a, a prema dokumentaciji WinSock-a soket posle isteka timeout-a ostaje u neodređenom stanju i ne sme dalje da se koristi.
 
 **Ko zatvara soket.** T_io kod prekida veze samo izbaci soket iz svog skupa i stavi DISCONNECT u ulazni red. T_obrada očisti stanje te veze i stavi ZATVORI u izlazni red, a T_send tada odbaci njen izlazni bafer i pozove `closesocket()`. Do tada handle ostaje otvoren, pa ga Windows ne može dodeliti novoj vezi dok stari zapis u HM1 postoji.
 
@@ -335,7 +335,7 @@ Curenje memorije i handle-ova proverava se alatom UMDH (snimak pre i posle stres
 
 - **Mali broj zahteva:** odobrenje iz lokalnog H, zahtev koji ide do roditelja, odbijanje kada je `U + r > B`, RELEASE, vraćanje viška, timeout kad roditelj ne odgovara, prekid veze uređaja bez RELEASE.
 - **Prekidi i rokovi:** gašenje regiona usred rada (uređaji ispod dobijaju REVOKE, koren oslobađa snagu tek posle karantina, B se nijednom ne pređe, region se ponovo poveže); prekid veze region – koren dok podregion drži ceo budžet regiona (zbir se računa iz evidencije uređaja, jer se U regiona vraća na 0, i ne sme preći B regiona); rok po dubini (stablo sa 4 nivoa i Izvor koji namerno kasni sa odgovorom: odbijanje stiže na svaki nivo pre nego što taj nivo odustane); spor klijent (simulator koji prestane da čita: ostali dobijaju odgovore normalno, a spor klijent se posle 5 s odvaja; zbir iz evidencije uređaja se ovde ne proverava, jer klijent koji ne čita ne ispunjava pretpostavku karantina).
-- **Stress test 1:** ~10.000 zahteva iz 100 uređaja istovremeno (sve niti uređaja kreću na isti event). Prolazi ako invarijanta nijednom nije narušena (provera posle svake operacije u T_obrada), ako je broj odobrenih plus odbijenih jednak broju poslatih zahteva i ako na kraju, kada uređaji vrate svu snagu i obrada se smiri, na svakom čvoru važi R = W = 0, a U je jednako zbiru H njegovih podređenih agregatora. Zato je U = 0 na čvorovima bez podređenih agregatora, a H može da ostane kao rezerva (prag viška).
+- **Stress test 1:** ~10.000 zahteva iz 100 uređaja istovremeno (sve niti uređaja kreću na isti event). Prolazi ako invarijanta nijednom nije narušena (provera posle svake operacije u T_obrada), ako je broj odobrenih plus odbijenih jednak broju poslatih zahteva i ako na kraju, kada uređaji vrate svu snagu i obrada se smiri, na svakom čvoru važi R = W = 0, a U je jednako zbiru H njegovih podređenih agregatora. Zato je U = 0 na čvorovima bez podređenih agregatora, a H može da ostane kao rezerva (prag viška). Uz to `H − U` nije veće od praga viška, a kod Izvora je dodela korenu jednaka H korena. Ako su se uređaji na kraju odjavili prekidom veze, a ne porukom RELEASE, provera se radi tek posle isteka karantina.
 - **Stress test 2:** vreme odobravanja kada zahtev mora do korena. Odvojeno se mere dva slučaja:
   - **odobrava koren:** koren pre merenja ima rezervu dovoljnu za sve istovremene zahteve i prag viška 100% (`--prag-viska 100`), pa je ne vraća Izvoru. Rezerva se pravi tako što uređaji pre merenja zatraže i otpuste snagu. Niži nivoi nemaju rezervu i prag im je 0;
   - **odobrava Izvor:** ni koren nema rezervu, a prag je 0 na svim nivoima, pa zahtev prolazi kroz koren do Izvora.
@@ -385,3 +385,5 @@ Curenje memorije i handle-ova proverava se alatom UMDH (snimak pre i posle stres
 | 10 | čvor bez STATUS-a | posle 3 s ispisuje se kao „nedostupan“ | Kratak opis |
 | 11 | gašenje Izvora i Potrošača | opisano uz gašenje Agregatora | Uredno gašenje |
 | 12 | strukture i biblioteke | dodat red novih soketa i podela na Common i Network | Strukture podataka |
+| 13 | kraj stress testa 1 | `R = W = 0`, a U agregatora je jednako zbiru H njegovih podređenih agregatora; `U = 0` svuda samo uz prag viška 0 | Testiranje |
+| 14 | uređaj koji ne čita poruke | ne vidi REVOKE, pa je izvan garancije karantina; duži karantin to ne bi rešio, pa ostaje 2 s | Prekid veze |

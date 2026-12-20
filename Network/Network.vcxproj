@@ -37,16 +37,30 @@
   <ItemGroup>
     <ClInclude Include="izvor.h" />
     <ClInclude Include="mreza.h" />
+    <ClInclude Include="mapa_veza.h" />
+    <ClInclude Include="cvor.h" />
     <ClInclude Include="protokol.h" />
     <ClInclude Include="red_soketa.h" />
+    <ClInclude Include="slanje.h" />
+    <ClInclude Include="roditelj.h" />
+    <ClInclude Include="privremena_obrada.h" />
     <ClInclude Include="soketi.h" />
+    <ClInclude Include="uredjaj.h" />
+    <ClInclude Include="izvestaj.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="izvor.cpp" />
     <ClCompile Include="mreza.cpp" />
+    <ClCompile Include="mapa_veza.cpp" />
+    <ClCompile Include="cvor.cpp" />
     <ClCompile Include="protokol.cpp" />
     <ClCompile Include="red_soketa.cpp" />
+    <ClCompile Include="slanje.cpp" />
+    <ClCompile Include="roditelj.cpp" />
+    <ClCompile Include="privremena_obrada.cpp" />
     <ClCompile Include="soketi.cpp" />
+    <ClCompile Include="uredjaj.cpp" />
+    <ClCompile Include="izvestaj.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Common\Common.vcxproj">

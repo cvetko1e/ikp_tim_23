@@ -36,6 +36,7 @@
   </ImportGroup>
   <ItemGroup>
     <ClInclude Include="test_okvir.h" />
+    <ClInclude Include="obrada_pomoc.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp" />
@@ -46,6 +47,8 @@
     <ClCompile Include="test_izvor_stanje.cpp" />
     <ClCompile Include="test_karantin.cpp" />
     <ClCompile Include="test_lista.cpp" />
+    <ClCompile Include="test_obrada.cpp" />
+    <ClCompile Include="test_prekidi.cpp" />
     <ClCompile Include="test_protokol.cpp" />
     <ClCompile Include="test_stablo.cpp" />
     <ClCompile Include="test_kruzni_bafer.cpp" />
@@ -53,6 +56,15 @@
     <ClCompile Include="test_soketi.cpp" />
     <ClCompile Include="test_red_soketa.cpp" />
     <ClCompile Include="test_mreza.cpp" />
+    <ClCompile Include="test_bajt_bafer.cpp" />
+    <ClCompile Include="test_mapa_veza.cpp" />
+    <ClCompile Include="test_slanje.cpp" />
+    <ClCompile Include="test_tajmer.cpp" />
+    <ClCompile Include="test_roditelj.cpp" />
+    <ClCompile Include="test_cvor.cpp" />
+    <ClCompile Include="test_uredjaj.cpp" />
+    <ClCompile Include="test_statistika.cpp" />
+    <ClCompile Include="test_izvestaj.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Common\Common.vcxproj">

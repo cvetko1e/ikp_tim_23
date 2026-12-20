@@ -6,7 +6,7 @@ const fs = require("fs");
 const path = require("path");
 const {
   Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType,
-  ShadingType, BorderStyle, AlignmentType, ImageRun, Footer, PageNumber, LevelFormat, PageBreak,
+  ShadingType, BorderStyle, AlignmentType, ImageRun, Footer, PageNumber, LevelFormat, PageBreak, LineRuleType,
 } = require("docx");
 
 const DIR = __dirname;
@@ -97,7 +97,8 @@ function poglavlje(fajl) {
     if (slika) {
       const { w, h, podaci } = pngVelicina(path.join(DIR, slika[2]));
       const sw = Math.min(SIRINA_PX, w);
-      out.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 120, after: 60 },
+      out.push(new Paragraph({ alignment: AlignmentType.CENTER,
+        spacing: { before: 120, after: 60, line: 240, lineRule: LineRuleType.AUTO }, keepNext: true,
         children: [new ImageRun({ type: "png", data: podaci, transformation: { width: sw, height: Math.round(h * sw / w) },
           altText: { title: slika[1], description: slika[1], name: path.basename(slika[2]) } })] }));
       out.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 200 },
@@ -169,7 +170,7 @@ for (const f of POGLAVLJA) {
 const doc = new Document({
   creator: "Tim 23", title: "IKP – Projekat 23: Agregator – raspoređivač snage",
   styles: {
-    default: { document: { run: { font: FONT, size: 21 }, paragraph: { spacing: { line: 276 } } } },
+    default: { document: { run: { font: FONT, size: 21 }, paragraph: { spacing: { line: 276, lineRule: LineRuleType.AUTO } } } },
     paragraphStyles: [
       { id: "Heading1", name: "Heading 1", basedOn: "Normal", next: "Normal", quickFormat: true,
         run: { font: FONT, size: 34, bold: true, color: AKCENT },

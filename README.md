@@ -13,8 +13,9 @@ su u dokumentu PODELA_RADA.
 | `Izvor/` | program | Data destination, priključen na koren |
 | `Potrosac/` | program | simulator uređaja (Data source) |
 | `Putanje/` | program | alat za stress test 2: spaja CSV Potrošača sa tragovima čvorova (A7) |
+| `Dokumentacija/` | dokumentacija | šest poglavlja (Markdown), slike, objedinjen DOCX i PDF i sirovi rezultati merenja |
 | `Tests/` | program | testovi svih struktura podataka i modula |
-| `alati/` | skripte | `build_mingw.sh` za brzu proveru bez Visual Studio-a, `stablo.bat` pokreće celo stablo (K11) |
+| `alati/` | skripte | `build_mingw.sh` za brzu proveru bez Visual Studio-a, `stablo.bat` pokreće celo stablo (K11), `merenja/` skripte za T1, T3 i T4-K |
 
 `Common` ne zavisi od `Network`. Programi i testovi zavise od obe biblioteke.
 
@@ -182,3 +183,21 @@ Skript koristi `-Wall -Wextra -Wpedantic -Wconversion -Werror`, pa hvata većinu
 
 Grana po zadatku (npr. `k5-protokol`, `a1-hashmap`), pull request, pregled drugog člana pre
 spajanja u `main`. Svaki PR ima test ili opis ponovljive provere i prolazi `alati/build_mingw.sh`.
+
+## Dokumentacija
+
+Objedinjena dokumentacija je `Dokumentacija/IKP_Projekat23_Dokumentacija.docx` (i `.pdf`), sa
+poglavljima Uvod, Dizajn, Strukture podataka, Rezultati testiranja, Zaključak i Potencijalna
+unapređenja. Izvor su Markdown fajlovi `Dokumentacija/1_uvod.md` do `6_potencijalna_unapredjenja.md`
+i slike u `Dokumentacija/slike/` (`slike.py` crta SVG, koji se može otvoriti u Visio-u). Dokument
+se pravi ponovo ovako:
+
+```
+cd Dokumentacija
+npm install docx
+node napravi_dokument.js
+soffice --headless --convert-to pdf IKP_Projekat23_Dokumentacija.docx
+```
+
+Sirovi rezultati stress testa 1 i izveštaja T3 (CSV, brojači, UMDH snimci i razlike) su u
+`Dokumentacija/rezultati/`, a skripte kojima su dobijeni u `alati/merenja/`.

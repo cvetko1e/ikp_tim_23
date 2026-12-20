@@ -278,6 +278,9 @@ Potrosac.exe --agregator 127.0.0.1:6002 --prvi-id 1030 --snaga 120
 Za T4-A3 Izvoru dodati `--kasnjenje-ms 6000` i povezati četiri agregatora u niz. Nasilno gašenje
 je `taskkill /F /PID`.
 
+Stress test 2 i T4-Z pokreću skripte `alati/merenja/t2.py` (obrada `t2_obrada.py`) i
+`alati/merenja/t4z.py`; komande su u `alati/merenja/README.md`.
+
 Za odložen opoziv (T4-Z) uređaj A se pokreće ovako, sa N = 1000, 5000 ili 10000, a Region 1 se gasi oko
 0,5 s kasnije:
 

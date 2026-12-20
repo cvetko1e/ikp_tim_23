@@ -114,7 +114,7 @@ Sistem čine tri konzolne aplikacije: **Potrošač** (simulator uređaja), **Agr
    - od podređenog agregatora (`req_id = 0`): vraća se `snaga`, koja mora biti ≤ ukupno odobreno tom agregatoru iz HM1, inače je to greška protokola. Zatim `U −= snaga`.
 
    Zatim se ponovo prolazi kroz listu čekanja. Ako je lista prazna, a slobodne snage ima previše (npr. `H − U > 30% B`), višak se vraća roditelju (RELEASE sa `req_id = 0`). Dok neko čeka, višak se ne vraća, jer je ta snaga već uračunata za zahteve u listi.
-4. **TICK:** zahtevi iz liste čekanja kojima je prošao rok iz POWER_REQ dobijaju odbijanje (razlog ROK, `W −= r`). Upit čiji je rok prošao bez odgovora tretira se kao odbijen (vidi Rokovi po dubini stabla). Zapisi kojima je istekao karantin skidaju se iz reda karantina (vidi Prekid veze).
+4. **TICK:** zahtevi iz liste čekanja kojima je prošao rok iz POWER_REQ dobijaju odbijanje (razlog ROK, `W −= r`). Upit čiji je rok prošao bez odgovora tretira se kao odbijen (vidi Rokovi po dubini stabla). Zapisi kojima je istekao karantin skidaju se iz reda karantina (vidi Prekid veze). Isto se proverava i pre obrade svakog POWER_REQ i POWER_RESP, da odluka ne bi zavisila od toga kada je bio poslednji TICK.
 5. **Prekid veze klijenta** (uređaja ili podređenog agregatora): iz HM1 se uzme ukupno odobreno tom klijentu i upiše u red karantina. Taj iznos ostaje u U još 2 s, pa se tek onda oduzima. Odmah se brišu njegova odobrenja iz HM2 i zahtevi iz liste čekanja (`W −=` njihov zbir). Šta se dešava sa uređajima ispod podređenog agregatora opisano je u odeljku Prekid veze.
 6. **STATUS podređenog agregatora:** prosleđuje se naviše, do Izvora. Polja su u odeljku Format poruka.
 

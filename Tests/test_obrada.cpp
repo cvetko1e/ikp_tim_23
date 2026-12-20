@@ -2,171 +2,11 @@
 
 #include "konstante.h"
 #include "obrada.h"
+#include "obrada_pomoc.h"
 #include "test_okvir.h"
 
 #include <stdio.h>
 #include <string.h>
-
-// Testovi rade bez mreže i niti: događaj i vreme zadaje test, a odgovori se čitaju iz izlaznog
-// reda. Vreme je broj, pa rokovi ne traže stvarno čekanje.
-
-static const uint64_t T0 = 1000000;
-static const uint32_t ID_CVORA = 7;
-
-static const IdVeze RODITELJ = {10, 1};
-static const IdVeze UREDJAJ_A = {20, 2};
-static const IdVeze UREDJAJ_B = {30, 3};
-static const IdVeze DETE = {40, 4};
-
-/// Čvor sa svojim izlaznim redom i satom.
-struct Ispitni {
-    Obrada   o;
-    Red      izlaz;
-    uint64_t sada;
-};
-
-static bool Pripremi(Ispitni* c, SnagaW budzet, uint32_t prag_procenat)
-{
-    const ObradaPodesavanja pod = {ID_CVORA, budzet, prag_procenat, 1000};
-    c->sada = T0;
-    if (!Obrada_Inicijalizuj(&c->o, &pod)) {
-        return false;
-    }
-    if (!Red_Inicijalizuj(&c->izlaz, 64, 65536)) {
-        Obrada_Oslobodi(&c->o);
-        return false;
-    }
-    return true;
-}
-
-static void Oslobodi(Ispitni* c)
-{
-    Obrada_Oslobodi(&c->o);
-    Red_Oslobodi(&c->izlaz);
-}
-
-static void Obradi(Ispitni* c, Poruka* p, const IdVeze& veza)
-{
-    p->veza = veza;
-    p->vreme_prijema_ms = c->sada;
-    Obrada_Obradi(&c->o, p, c->sada, &c->izlaz);
-}
-
-static void Dogadjaj(Ispitni* c, TipPoruke tip, const IdVeze& veza)
-{
-    Poruka p = Poruka_Napravi(tip);
-    Obradi(c, &p, veza);
-}
-
-static void Registruj(Ispitni* c, const IdVeze& veza, Uloga uloga, uint32_t id, SnagaW budzet)
-{
-    Poruka p = Poruka_Napravi(TipPoruke::REGISTER);
-    p.telo.reg.tip_klijenta = uloga;
-    p.telo.reg.id = id;
-    p.telo.reg.budzet = budzet;
-    Obradi(c, &p, veza);
-}
-
-static void Ack(Ispitni* c, const IdVeze& veza, StatusRegistracije status, uint32_t parent_id)
-{
-    Poruka p = Poruka_Napravi(TipPoruke::REGISTER_ACK);
-    p.telo.ack.status = status;
-    p.telo.ack.parent_id = parent_id;
-    Obradi(c, &p, veza);
-}
-
-static void Zatrazi(Ispitni* c, const IdVeze& veza, uint32_t req_id, SnagaW snaga, uint32_t rok_ms)
-{
-    Poruka p = Poruka_Napravi(TipPoruke::POWER_REQ);
-    p.telo.req.req_id = req_id;
-    p.telo.req.snaga = snaga;
-    p.telo.req.rok_ms = rok_ms;
-    Obradi(c, &p, veza);
-}
-
-static void Odgovor(Ispitni* c, uint32_t req_id, SnagaW odobreno)
-{
-    Poruka p = Poruka_Napravi(TipPoruke::POWER_RESP);
-    p.telo.resp.req_id = req_id;
-    p.telo.resp.odobreno = odobreno > 0 ? 1 : 0;
-    p.telo.resp.razlog = odobreno > 0 ? Razlog::OK : Razlog::BUDZET;
-    p.telo.resp.snaga = odobreno;
-    Obradi(c, &p, RODITELJ);
-}
-
-static void Vrati(Ispitni* c, const IdVeze& veza, uint32_t req_id, SnagaW snaga)
-{
-    Poruka p = Poruka_Napravi(TipPoruke::RELEASE);
-    p.telo.rel.req_id = req_id;
-    p.telo.rel.snaga = snaga;
-    Obradi(c, &p, veza);
-}
-
-static bool Prazan(Ispitni* c)
-{
-    return Red_Broj(&c->izlaz) == 0;
-}
-
-static void IsprazniIzlaz(Ispitni* c)
-{
-    Poruka p;
-    while (Red_Uzmi(&c->izlaz, &p, 0) == IshodReda::Preuzeto) {
-    }
-}
-
-/// Da li je sledeća izlazna poruka datog tipa i za datu vezu. Poruka se kopira u *p.
-static bool Sledeca(Ispitni* c, TipPoruke tip, const IdVeze& veza, Poruka* p)
-{
-    return Red_Uzmi(&c->izlaz, p, 0) == IshodReda::Preuzeto && p->tip == tip &&
-           p->veza.soket == veza.soket && p->veza.broj == veza.broj;
-}
-
-/// Sledeća poruka je odgovor klijentu sa datim razlogom (OK = odobreno ceo iznos `snaga`).
-static bool Odgovoreno(Ispitni* c, const IdVeze& veza, uint32_t req_id, Razlog razlog, SnagaW snaga)
-{
-    Poruka p;
-    return Sledeca(c, TipPoruke::POWER_RESP, veza, &p) && p.telo.resp.req_id == req_id &&
-           p.telo.resp.razlog == razlog && p.telo.resp.snaga == snaga &&
-           p.telo.resp.odobreno == (razlog == Razlog::OK ? 1 : 0);
-}
-
-/// Sledeća poruka je upit roditelju.
-static bool Upitano(Ispitni* c, uint32_t up_req_id, SnagaW snaga, uint32_t rok_ms)
-{
-    Poruka p;
-    return Sledeca(c, TipPoruke::POWER_REQ, RODITELJ, &p) && p.telo.req.req_id == up_req_id &&
-           p.telo.req.snaga == snaga && p.telo.req.rok_ms == rok_ms;
-}
-
-/// Sledeća poruka je povrat viška roditelju.
-static bool Vraceno(Ispitni* c, SnagaW snaga)
-{
-    Poruka p;
-    return Sledeca(c, TipPoruke::RELEASE, RODITELJ, &p) && p.telo.rel.req_id == 0 &&
-           p.telo.rel.snaga == snaga;
-}
-
-/// Očekivano stanje, uz potpunu proveru invarijanti i u Release verziji.
-static bool Stanje(Ispitni* c, uint64_t H, uint64_t U, uint64_t R, uint64_t W)
-{
-    return c->o.H == H && c->o.U == U && c->o.R == R && c->o.W == W &&
-           c->o.brojaci.prekrsaja == 0 && Obrada_ProveriInvarijante(&c->o);
-}
-
-/// Čvor sa potvrđenim roditeljem, uređajima A i B i podređenim agregatorom. Izlaz je prazan.
-static bool PripremiPovezan(Ispitni* c, SnagaW budzet, uint32_t prag_procenat)
-{
-    if (!Pripremi(c, budzet, prag_procenat)) {
-        return false;
-    }
-    Dogadjaj(c, TipPoruke::PARENT_UP, RODITELJ);
-    Ack(c, RODITELJ, StatusRegistracije::PRIHVACEN, 3);
-    Registruj(c, UREDJAJ_A, Uloga::UREDJAJ, 1001, 0);
-    Registruj(c, UREDJAJ_B, Uloga::UREDJAJ, 1002, 0);
-    Registruj(c, DETE, Uloga::AGREGATOR, 9, 50000);
-    IsprazniIzlaz(c);
-    return c->o.br_uredjaja == 2 && c->o.br_dece == 1;
-}
 
 // ---------------------------------------------------------------------------------------------
 // Registracija
@@ -405,7 +245,7 @@ TEST(Obrada_PokrivenRanijimUpitom)
 {
     Ispitni c;
     PROVERI(PripremiPovezan(&c, 100000, 0));
-    const UpitNavise upit = {60000, T0 + 5000};
+    const UpitNavise upit = {60000, T0 + 5000, false};
     PROVERI(HashMap_Dodaj(&c.o.upiti, 1, &upit) != nullptr);
     c.o.R = 60000;
     c.o.poslednji_up_req_id = 1;
@@ -515,8 +355,11 @@ TEST(Obrada_RokUpita)
 
     p.telo.req.req_id = 2;
     Obrada_Obradi(&c.o, &p, T0 + 5001, &c.izlaz);
+    // Prvo se odbijaju raniji zahtevi, kojima je rok takođe prošao, pa tek onda novi.
+    PROVERI(Odgovoreno(&c, UREDJAJ_A, 2, Razlog::ROK, 0));
+    PROVERI(Odgovoreno(&c, UREDJAJ_B, 1, Razlog::ROK, 0));
     PROVERI(Odgovoreno(&c, UREDJAJ_B, 2, Razlog::ROK, 0));
-    PROVERI(Stanje(&c, 0, 0, 3000, 3000));
+    PROVERI(Stanje(&c, 0, 0, 0, 0));
     Oslobodi(&c);
 }
 
@@ -533,11 +376,11 @@ TEST(Obrada_RokPreOdobrenja)
     c.sada = T0 + 1001;
     Odgovor(&c, 1, 10000);
     PROVERI(Odgovoreno(&c, UREDJAJ_A, 1, Razlog::ROK, 0));
-    PROVERI(Odgovoreno(&c, UREDJAJ_B, 1, Razlog::OK, 5000));
-    PROVERI(Vraceno(&c, 5000));
-    PROVERI(Stanje(&c, 5000, 5000, 5000, 0));
+    PROVERI(Vraceno(&c, 10000));  // ceo zakasneli iznos ide odmah roditelju
+    PROVERI(Prazan(&c));
+    PROVERI(Stanje(&c, 0, 0, 5000, 5000));
     Odgovor(&c, 2, 5000);
-    PROVERI(Vraceno(&c, 5000));
+    PROVERI(Odgovoreno(&c, UREDJAJ_B, 1, Razlog::OK, 5000));
     PROVERI(Stanje(&c, 5000, 5000, 0, 0));
 
     // Tačno na isteku roka odobrenje još važi.
@@ -638,10 +481,11 @@ TEST(Obrada_NeispravanOdgovor)
     Odgovor(&c, 2, 10001);
     Poruka p;
     PROVERI(Sledeca(&c, TipPoruke::PREKINI, RODITELJ, &p));
-    PROVERI(Odgovoreno(&c, UREDJAJ_A, 2, Razlog::ODOZGO, 0));
-    PROVERI(Stanje(&c, 10000, 10000, 0, 0));
+    PROVERI(Odgovoreno(&c, UREDJAJ_A, 2, Razlog::BEZ_RODITELJA, 0));
+    IsprazniIzlaz(&c);  // REVOKE klijentima
+    PROVERI(Stanje(&c, 0, 0, 0, 0));
 
-    // Veza se gasi, pa nema novih upita. Obećana snaga ostaje kod uređaja.
+    // Do PARENT_DOWN nema novih upita.
     Zatrazi(&c, UREDJAJ_A, 3, 5000, 5000);
     PROVERI(Odgovoreno(&c, UREDJAJ_A, 3, Razlog::BEZ_RODITELJA, 0));
     PROVERI(Prazan(&c));
@@ -732,7 +576,7 @@ TEST(Obrada_NeskladanOdgovor)
         p.telo.resp = {1, s.odobreno, s.razlog, s.snaga};
         Obradi(&c, &p, RODITELJ);
         PROVERI(Sledeca(&c, TipPoruke::PREKINI, RODITELJ, &p));
-        PROVERI(Odgovoreno(&c, UREDJAJ_A, 1, Razlog::ODOZGO, 0));
+        PROVERI(Odgovoreno(&c, UREDJAJ_A, 1, Razlog::BEZ_RODITELJA, 0));
         PROVERI_JEDNAKO(1, c.o.brojaci.gresaka_protokola);
         PROVERI(Stanje(&c, 0, 0, 0, 0));
         PROVERI(c.o.stanje_roditelja == StanjeRegistracije::NEPOVEZAN);

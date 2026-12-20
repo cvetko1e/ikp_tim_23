@@ -35,10 +35,16 @@
     <Import Project="..\zajednicko.props" />
   </ImportGroup>
   <ItemGroup>
+    <ClInclude Include="mreza.h" />
     <ClInclude Include="protokol.h" />
+    <ClInclude Include="red_soketa.h" />
+    <ClInclude Include="soketi.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="mreza.cpp" />
     <ClCompile Include="protokol.cpp" />
+    <ClCompile Include="red_soketa.cpp" />
+    <ClCompile Include="soketi.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Common\Common.vcxproj">

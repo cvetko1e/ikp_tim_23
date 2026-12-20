@@ -51,6 +51,9 @@
     <ClCompile Include="test_stablo.cpp" />
     <ClCompile Include="test_kruzni_bafer.cpp" />
     <ClCompile Include="test_red.cpp" />
+    <ClCompile Include="test_soketi.cpp" />
+    <ClCompile Include="test_red_soketa.cpp" />
+    <ClCompile Include="test_mreza.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Common\Common.vcxproj">

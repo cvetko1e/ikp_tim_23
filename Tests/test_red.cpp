@@ -345,3 +345,20 @@ TEST(Red_OslobodiDvaput)
     PROVERI(red.niz == nullptr);
     Red_Oslobodi(&red);
 }
+
+TEST(Red_JeZatvorenRazlikujeZatvaranje)
+{
+    Red red;
+    PROVERI(Red_Inicijalizuj(&red, 2, 4));
+    PROVERI(!Red_JeZatvoren(&red));
+    PROVERI(Red_ZavrsiUlaz(&red));
+    PROVERI(Red_JeZatvoren(&red));
+    const Poruka p = Poruka_Napravi(TipPoruke::TICK);
+    PROVERI(!Red_Stavi(&red, &p));
+    Red_Oslobodi(&red);
+
+    PROVERI(Red_Inicijalizuj(&red, 2, 4));
+    Red_Zatvori(&red);
+    PROVERI(Red_JeZatvoren(&red));
+    Red_Oslobodi(&red);
+}

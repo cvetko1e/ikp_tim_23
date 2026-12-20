@@ -21,6 +21,9 @@ namespace {
 
 constexpr uint32_t KORAK_MS        = 100;        ///< najduže jedno čekanje u select()
 constexpr uint32_t TISINA_MS       = 1000;       ///< spor uređaj čita dok toliko ništa ne stigne
+/// SO_RCVBUF sporog uređaja. Bez njega Windows sam povećava prijemni bafer, pa nepročitani
+/// odgovori stanu u kernel i agregator sporog klijenta ne vidi (vidi uredjaj.h, spor klijent).
+constexpr uint32_t SPOR_PRIJEM_B   = 4 * 1024;
 constexpr uint32_t ZATVARANJE_MS   = 1000;       ///< najduže čekanje da agregator zatvori vezu
 constexpr unsigned STEK_B          = 64 * 1024;  ///< stek niti; uređaja može biti hiljade
 constexpr int      NEMA_ACK        = -1;
@@ -422,7 +425,8 @@ bool PoveziIRegistruj(Uredjaj* u)
             return false;
         }
         uint32_t pauza = pod->pauza_povezivanja_ms;
-        u->soket = Soket_Povezi(&u->adresa, pod->povezivanje_ms);
+        u->soket = Soket_Povezi(&u->adresa, pod->povezivanje_ms,
+                                pod->spor ? SPOR_PRIJEM_B : 0);
         if (u->soket != INVALID_SOCKET) {
             KruzniBafer_Isprazni(&u->rx);
             u->ack = NEMA_ACK;

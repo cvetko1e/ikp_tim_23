@@ -43,7 +43,10 @@ uint16_t Soket_LokalniPort(SOCKET s);
 /// Povezuje se na adresu i čeka najviše `timeout_ms` (neblokirajući connect i select).
 /// Vraća soket podešen kao Soket_PodesiVezu ili INVALID_SOCKET ako je veza odbijena, ako je
 /// isteklo čekanje, ako IP nije ispravan ili pri drugoj grešci.
-SOCKET Soket_Povezi(const AdresaIpPort* adresa, uint32_t timeout_ms);
+/// `prijemni_bafer_b` > 0 postavlja SO_RCVBUF pre connect(), pa važi od početka veze i Windows
+/// ga ne povećava sam (spor klijent, PODELA T4-K1). 0 ostavlja podrazumevani bafer.
+SOCKET Soket_Povezi(const AdresaIpPort* adresa, uint32_t timeout_ms,
+                    uint32_t prijemni_bafer_b = 0);
 
 /// accept() na slušajućem soketu. Novi soket podešava kao Soket_PodesiVezu; ako podešavanje
 /// ne uspe, zatvara ga. Vraća INVALID_SOCKET kada nema veze na čekanju (WSAEWOULDBLOCK)

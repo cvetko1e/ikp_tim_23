@@ -406,9 +406,13 @@ const char* Konfig_Uputstvo(const char* program)
            "  --snaga           trazena snaga po zahtevu u kW, podrazumevano 1-10\n"
            "  --zadrzavanje-ms  koliko uredjaj drzi odobrenu snagu, podrazumevano 100\n"
            "  --rok-ms          rok u POWER_REQ, podrazumevano 5000 (uredjaj ceka rok + 300 ms)\n"
-           "  --spor            spor klijent: posle prvog zahteva salje ostale i ne cita odgovore\n"
+           "  --spor            spor klijent: posle prvog zahteva salje ostale i ne cita odgovore;\n"
+           "                    da bi ga agregator odvojio, treba bar 6000 zahteva (npr. 10000)\n"
            "  --spor-ms         koliko spor klijent ne cita, podrazumevano 10000\n"
            "  --krugova         koliko puta se test ponavlja u istom procesu, podrazumevano 1\n"
            "  --pauza           posle svakog kruga ceka Enter (snimak UMDH)\n"
-           "  --csv             jedan red po zahtevu (krug, uredjaj, req_id, ishod, vremena)\n";
+           "  --csv             jedan red po zahtevu (krug, uredjaj, req_id, ishod, vremena)\n"
+           "Izlazni kod: 0 svi krugovi su prosli proveru, 1 greska, 2 pogresni argumenti,\n"
+           "3 provera nije prosla ili je test prekinut. Uz --spor provera je da je agregator\n"
+           "prekinuo vezu svakom uredjaju.\n";
 }

@@ -39,6 +39,10 @@
  * sporog klijenta (izlazni bafer > 64 KB ili 5 s bez pražnjenja). Posle pauze uređaj pročita sve
  * što je stiglo (dok veza ne pukne ili 1 s ništa ne stigne) i obradi kao u koracima 3–6. Vreme
  * kada je video REVOKE ostaje u `kraj_ms`, za merenje preklapanja iz 5.4.
+ * Spor uređaj pre connect() postavlja SO_RCVBUF na 4 KB. Bez toga Windows sam povećava prijemni
+ * bafer, pa i desetine hiljada nepročitanih odgovora stanu u kernel i agregator ništa ne vidi.
+ * I ovako u kernelu (oba kraja) stane oko 5.000 odgovora, pa uređaj mora da pošalje više
+ * zahteva: izmereno sa A5 i spor_ms 10 s, 5.000 zahteva nije dovoljno, a od 5.300 jeste.
  *
  * Svaka nit menja samo svoj Uredjaj. Glavna nit čita zapise i statistiku tek kada se nit završi.
  */

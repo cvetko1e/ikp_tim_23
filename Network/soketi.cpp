@@ -120,7 +120,7 @@ static bool SacekajPovezivanje(SOCKET s, uint32_t timeout_ms)
     return true;
 }
 
-SOCKET Soket_Povezi(const AdresaIpPort* adresa, uint32_t timeout_ms)
+SOCKET Soket_Povezi(const AdresaIpPort* adresa, uint32_t timeout_ms, uint32_t prijemni_bafer_b)
 {
     sockaddr_in cilj = {};
     cilj.sin_family = AF_INET;
@@ -139,6 +139,13 @@ SOCKET Soket_Povezi(const AdresaIpPort* adresa, uint32_t timeout_ms)
     }
     if (!Soket_Neblokirajuci(s)) {
         return ZatvoriUzGresku(s);
+    }
+    if (prijemni_bafer_b > 0) {
+        const int velicina = static_cast<int>(prijemni_bafer_b);
+        if (setsockopt(s, SOL_SOCKET, SO_RCVBUF, reinterpret_cast<const char*>(&velicina),
+                       static_cast<int>(sizeof(velicina))) != 0) {
+            return ZatvoriUzGresku(s);
+        }
     }
     if (connect(s, reinterpret_cast<const sockaddr*>(&cilj), static_cast<int>(sizeof(cilj))) == SOCKET_ERROR) {
         if (WSAGetLastError() != WSAEWOULDBLOCK || !SacekajPovezivanje(s, timeout_ms)) {

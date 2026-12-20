@@ -294,7 +294,8 @@ TEST(Izvestaj_IspisIProvera)
     const char* red = ProcitajIspis(&z, 500, tekst, sizeof(tekst));
     PROVERI(red != nullptr && strstr(red, ": DA") != nullptr);
     PROVERI(strcmp(red, "Provera: odobreno + odbijeno = poslato (1 + 1 = 2), "
-                        "izgubljenih 0, duplikata 0: DA") == 0);
+                        "registrovano 1 od 1, neposlato 0, izgubljenih 0, duplikata 0: DA") == 0);
+    PROVERI(Izvestaj_Prolazi(&z));
     PROVERI(strstr(tekst, "p95 = 1.234 ms") != nullptr);
     PROVERI(strstr(tekst, "0.005 ms") != nullptr);
     PROVERI(strstr(tekst, "BUDZET") != nullptr);
@@ -317,6 +318,58 @@ TEST(Izvestaj_IspisIProvera)
     z.ukupno.poslato = 3;
     red = ProcitajIspis(&z, 500, tekst, sizeof(tekst));
     PROVERI(red != nullptr && strstr(red, ": NE") != nullptr);
+    PROVERI(!Izvestaj_Prolazi(&z));
+}
+
+/// Test koji nije urađen ne prolazi: agregator ne radi, pa nijedan uređaj nije registrovan i
+/// nijedan zahtev nije poslat (0 + 0 = 0 bez gubitaka ipak nije "DA").
+TEST(Izvestaj_ProveraTraziRegistracijuISveZahteve)
+{
+    UredjajPodesavanja pod = {};
+    pod.zahteva = 2;
+    ZapisZahteva zapisi[2] = {};
+    Uredjaj u = NapraviUredjaj(1000, &pod, zapisi);
+    u.stat.neposlato = 2;
+    u.stat.neuspelih_povezivanja = 10;
+    ZbirPotrosaca z;
+    PROVERI(Izvestaj_Saberi(&u, 1, &z));
+    PROVERI_JEDNAKO(0, z.neslaganja);
+    PROVERI(!Izvestaj_Prolazi(&z));
+    char tekst[4096];
+    const char* red = ProcitajIspis(&z, 0, tekst, sizeof(tekst));
+    PROVERI(red != nullptr &&
+            strcmp(red, "Provera: odobreno + odbijeno = poslato (0 + 0 = 0), "
+                        "registrovano 0 od 1, neposlato 2, izgubljenih 0, duplikata 0: NE") == 0);
+
+    // Registrovan, ali je posle prekida veze ostao jedan neposlat zahtev.
+    ZapisZahteva deo[2] = {Zapis(1, IshodZahteva::ODOBREN, 10), {}};
+    Uredjaj v = NapraviUredjaj(1001, &pod, deo);
+    v.stat.registracija = 1;
+    v.stat.poslato = 1;
+    v.stat.odobreno = 1;
+    v.stat.neposlato = 1;
+    PROVERI(Izvestaj_Saberi(&v, 1, &z));
+    PROVERI_JEDNAKO(0, z.neslaganja);
+    PROVERI(!Izvestaj_Prolazi(&z));
+
+    // Jedan od dva uređaja se nije registrovao, a drugi je uredno završio.
+    Uredjaj dva[2] = {NapraviUredjaj(1002, &pod, deo), NapraviUredjaj(1003, &pod, zapisi)};
+    ZapisZahteva pun[2] = {Zapis(1, IshodZahteva::ODOBREN, 10), Zapis(2, IshodZahteva::ODBIJEN, 20)};
+    dva[0].zapisi = pun;
+    dva[0].stat.registracija = 1;
+    dva[0].stat.poslato = 2;
+    dva[0].stat.odobreno = 1;
+    dva[0].stat.odbijeno = 1;
+    dva[1].stat.neposlato = 2;
+    PROVERI(Izvestaj_Saberi(dva, 2, &z));
+    PROVERI_JEDNAKO(1, z.registrovanih);
+    PROVERI(!Izvestaj_Prolazi(&z));
+    PROVERI(Izvestaj_Saberi(dva, 1, &z));
+    PROVERI(Izvestaj_Prolazi(&z));
+
+    // Prazan zbir (n = 0) nije prošao test.
+    PROVERI(Izvestaj_Saberi(dva, 0, &z));
+    PROVERI(!Izvestaj_Prolazi(&z));
 }
 
 /// Oba kruga čuvaju redosled uređaja, preskaču neposlate i dele jedno zaglavlje.

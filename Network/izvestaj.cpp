@@ -192,15 +192,23 @@ void Izvestaj_Ispisi(FILE* f, const ZbirPotrosaca* z, uint64_t trajanje_ms)
     fprintf(f, "Trajanje: %llu ms, odgovora u sekundi: %.2f\n",
             static_cast<unsigned long long>(trajanje_ms), po_sekundi);
 
-    const bool prolazi = odgovora == s.poslato && s.izgubljeno == 0 &&
-                         s.duplikata == 0 && z->neslaganja == 0;
-    fprintf(f, "Provera: odobreno + odbijeno = poslato (%u + %u = %u), "
-               "izgubljenih %u, duplikata %u: %s",
-            s.odobreno, s.odbijeno, s.poslato, s.izgubljeno, s.duplikata, prolazi ? "DA" : "NE");
+    fprintf(f, "Provera: odobreno + odbijeno = poslato (%u + %u = %u), registrovano %u od %u, "
+               "neposlato %u, izgubljenih %u, duplikata %u: %s",
+            s.odobreno, s.odbijeno, s.poslato, z->registrovanih, z->uredjaja, s.neposlato,
+            s.izgubljeno, s.duplikata, Izvestaj_Prolazi(z) ? "DA" : "NE");
     if (z->neslaganja != 0) {
         fprintf(f, " (neslaganja: %u)", z->neslaganja);
     }
     fprintf(f, "\n");
+}
+
+bool Izvestaj_Prolazi(const ZbirPotrosaca* z)
+{
+    const StatistikaUredjaja& s = z->ukupno;
+    const uint64_t odgovora = static_cast<uint64_t>(s.odobreno) + s.odbijeno;
+    return z->uredjaja > 0 && z->registrovanih == z->uredjaja && s.neposlato == 0 &&
+           odgovora == s.poslato && s.izgubljeno == 0 && s.duplikata == 0 &&
+           z->neslaganja == 0;
 }
 
 bool Izvestaj_UpisiCsv(const char* putanja, uint32_t krug, const Uredjaj* uredjaji, uint32_t n,

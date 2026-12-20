@@ -9,6 +9,9 @@
  * Uz --krugova N ceo test se ponavlja u istom procesu, a uz --pauza glavna nit posle svakog
  * kruga, kada je sve oslobođeno, čeka Enter. Tako se UMDH snimci prave u uporedivim fazama
  * istog živog procesa (PODELA_RADA T3).
+ *
+ * Izlazni kod je 0 samo kada svaki krug prođe proveru (Izvestaj_Prolazi, a uz --spor da je
+ * agregator odvojio svaki uređaj), pa skripte testova mogu da ga koriste.
  */
 
 #include "izvestaj.h"
@@ -21,6 +24,9 @@
 #include <stdlib.h>
 
 namespace {
+
+/// Ispod ovoliko zahteva po uredjaju spor klijent obično nije odvojen (uredjaj.h, izmereno).
+constexpr uint32_t SPOR_NAJMANJE_ZAHTEVA = 6000;
 
 /// Postavlja ga Ctrl+C, q ili zatvaranje konzole; uređaji tada prestaju sa radom.
 HANDLE g_stop = nullptr;
@@ -109,9 +115,27 @@ void SacekajNiti(Uredjaj* u, uint32_t n)
     }
 }
 
-/// Jedan krug testa. Vraća false pri grešci zbog koje dalji krugovi nemaju smisla.
-bool Krug(const KonfigPotrosaca* k, uint32_t krug)
+/// Spor klijent (T4-K1) uspeva kada agregator odvoji svaki uređaj: tada je kod uređaja bar
+/// jednom pukla registrovana veza. Ispisuje red sa ishodom i vraća da li je tako.
+bool ProveriSporog(const Uredjaj* u, uint32_t n)
 {
+    uint32_t odvojenih = 0;
+    for (uint32_t i = 0; i < n; ++i) {
+        if (u[i].stat.prekida_veze > 0) {
+            ++odvojenih;
+        }
+    }
+    const bool prolazi = n > 0 && odvojenih == n;
+    printf("Spor klijent: agregator je prekinuo vezu kod %u od %u uredjaja: %s\n", odvojenih, n,
+           prolazi ? "DA" : "NE");
+    return prolazi;
+}
+
+/// Jedan krug testa. Vraća false pri grešci zbog koje dalji krugovi nemaju smisla.
+/// U *prosao upisuje ishod provere kruga (vidi Izvestaj_Prolazi i ProveriSporog).
+bool Krug(const KonfigPotrosaca* k, uint32_t krug, bool* prosao)
+{
+    *prosao = false;
     const uint32_t n = k->broj_uredjaja;
     Uredjaj* uredjaji = static_cast<Uredjaj*>(calloc(n, sizeof(Uredjaj)));
     HANDLE start = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -191,6 +215,8 @@ bool Krug(const KonfigPotrosaca* k, uint32_t krug)
         }
         printf("\n== Krug %u%s ==\n", krug, Zaustavljen() ? " (prekinut)" : "");
         Izvestaj_Ispisi(stdout, &zbir, trajanje);
+        // Sporom klijentu agregator namerno prekida vezu, pa T1 provera tada ne može da prođe.
+        *prosao = k->spor_klijent ? ProveriSporog(uredjaji, n) : Izvestaj_Prolazi(&zbir);
         if (k->csv[0] != '\0') {
             if (Izvestaj_UpisiCsv(k->csv, krug, uredjaji, n, krug > 1)) {
                 printf("CSV: %s\n", k->csv);
@@ -244,12 +270,24 @@ int main(int argc, char** argv)
            "krugova %u.\nq ili Ctrl+C za prekid.\n",
            k.zahteva_po_uredjaju, k.snaga_min / 1000, k.snaga_min % 1000, k.snaga_max / 1000,
            k.snaga_max % 1000, k.zadrzavanje_ms, k.rok_ms, k.krugova);
+    if (k.spor_klijent && k.zahteva_po_uredjaju < SPOR_NAJMANJE_ZAHTEVA) {
+        printf("Upozorenje: uz manje od %u zahteva po uredjaju neprocitani odgovori obicno stanu "
+               "u kernel, pa agregator ne odvaja sporog klijenta.\n", SPOR_NAJMANJE_ZAHTEVA);
+    }
 
+    // Izlazni kod: 0 svi krugovi su prošli proveru, 1 greška, 2 pogrešni argumenti,
+    // 3 bar jedan krug nije prošao proveru ili nisu urađeni svi krugovi (q ili Ctrl+C).
     int izlaz = 0;
+    uint32_t zavrsenih = 0;
     for (uint32_t krug = 1; krug <= k.krugova && !Zaustavljen(); ++krug) {
-        if (!Krug(&k, krug)) {
+        bool prosao = false;
+        if (!Krug(&k, krug, &prosao)) {
             izlaz = 1;
             break;
+        }
+        ++zavrsenih;
+        if (!prosao) {
+            izlaz = 3;
         }
         if (k.pauza && !Zaustavljen()) {
             printf("Krug %u je gotov i sve je oslobodjeno. Enter za %s, q za kraj.\n", krug,
@@ -259,6 +297,10 @@ int main(int argc, char** argv)
             }
         }
     }
+    if (izlaz == 0 && zavrsenih < k.krugova) {
+        izlaz = 3;
+    }
+    printf("Izlazni kod: %d\n", izlaz);
 
     InterlockedExchange(&g_ugaseno, 1);
     SetConsoleCtrlHandler(KonzolniSignal, FALSE);

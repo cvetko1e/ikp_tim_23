@@ -57,6 +57,24 @@ Potrosac.exe --agregator 127.0.0.1:6002 --prvi-id 1000 --uredjaja 100 --zahteva 
 Potrosac.exe --agregator 127.0.0.1:6002 --prvi-id 1000 --uredjaja 100 --zahteva 100 --krugova 3 --pauza
 ```
 
+Poslednji red izveštaja je provera. Ona daje `DA` samo ako se svaki uređaj registrovao i poslao
+sve zahteve, ako svaki zahtev ima odgovor (odobreno + odbijeno = poslato) i ako nema izgubljenih
+ni duplih odgovora. Zato krug u kom agregator nije radio ne prolazi. Izlazni kod je 0 kada su svi
+krugovi prošli proveru, 1 pri grešci, 2 za pogrešne argumente, a 3 kada provera nije prošla ili
+je test prekinut sa q ili Ctrl+C.
+
+Spor klijent (T4-K1) šalje zahteve, a odgovore ne čita `--spor-ms` (podrazumevano 10 s).
+Agregator treba da ga odvoji. Uređaj zato pre povezivanja postavlja prijemni bafer na 4 KB, jer
+bi Windows inače sam povećavao bafer i u njega bi stale desetine hiljada odgovora. I sa malim
+baferom kernel primi oko 5.000 odgovora, pa uređaj mora da pošalje više zahteva. Izmereno sa
+obradom A5: sa 5.000 zahteva spor klijent nije odvojen, a sa 5.300, 6.000, 7.000 i 10.000 jeste,
+i sa jednim i sa pet uređaja. Ispod 6.000 Potrošač ispisuje upozorenje. Uz `--spor` provera je da
+je agregator prekinuo vezu svakom uređaju:
+
+```
+Potrosac.exe --agregator 127.0.0.1:6002 --prvi-id 9000 --zahteva 10000 --spor
+```
+
 ## Build
 
 **Visual Studio 2019** (toolset v142, x64): otvoriti `IKP_Tim23.sln` i izgraditi rešenje.

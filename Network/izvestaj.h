@@ -44,9 +44,17 @@ bool Izvestaj_Saberi(const Uredjaj* uredjaji, uint32_t n, ZbirPotrosaca* z);
 /// veze, neuspela povezivanja, odbijene registracije, neočekivane poruke i greške protokola,
 /// raspodele (broj, min, p50, p95, p99, max, prosek), trajanje i broj odgovora u sekundi.
 /// Poslednji red je provera za T1:
-///   "Provera: odobreno + odbijeno = poslato (X + Y = Z), izgubljenih 0, duplikata 0: DA"
-/// ili ": NE" ako bilo šta od toga ne važi ili je neslaganja > 0 (tada navesti i neslaganja).
+///   "Provera: odobreno + odbijeno = poslato (X + Y = Z), registrovano R od N, neposlato 0,
+///    izgubljenih 0, duplikata 0: DA"
+/// (u jednom redu) ili ": NE" kada Izvestaj_Prolazi vraća false; uz neslaganja > 0 dopisuje i
+/// njihov broj.
 void Izvestaj_Ispisi(FILE* f, const ZbirPotrosaca* z, uint64_t trajanje_ms);
+
+/// Da li je krug prošao proveru za T1. Test se računa kao urađen tek kada se svaki uređaj
+/// registrovao i poslao sve zahteve, pa krug bez agregatora (0 poslatih) ne prolazi. Uslovi:
+/// bar jedan uređaj, svi registrovani, neposlato = 0, odobreno + odbijeno = poslato,
+/// izgubljeno = 0, duplikata = 0 i neslaganja = 0.
+bool Izvestaj_Prolazi(const ZbirPotrosaca* z);
 
 /// Upisuje CSV sa jednim redom po poslatom zahtevu (req_id != 0), redom uređaja pa req_id:
 ///   krug,uredjaj,req_id,snaga_w,ishod,razlog,poslat_ms,odgovor_ms,kraj_ms,kasnjenje_us,zakasneo,opozvan

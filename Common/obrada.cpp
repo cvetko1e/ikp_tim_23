@@ -49,18 +49,6 @@ static void Iskljuci(Obrada* o, Klijent* k)
     --(k->uloga == Uloga::UREDJAJ ? o->br_uredjaja : o->br_dece);
 }
 
-/// Beleži grešku protokola i traži prekid te veze. Klijent ostaje u HM1 do DISCONNECT-a, ali se
-/// njegove poruke do tada odbacuju. `k` je nullptr ako veza nije registrovana.
-static void PrekiniZbogGreske(Obrada* o, Klijent* k, const IdVeze& veza, Red* izlaz)
-{
-    ++o->brojaci.gresaka_protokola;
-    if (k != nullptr) {
-        Iskljuci(o, k);
-    }
-    Poruka p = Poruka_Napravi(TipPoruke::PREKINI);
-    Posalji(izlaz, &p, veza);
-}
-
 /// Šalje konačan odgovor na zahtev i beleži ga u trag.
 static void Odgovori(Obrada* o, const ZahtevKlijenta* z, Razlog razlog, uint64_t sada_ms,
                      Red* izlaz)
@@ -146,6 +134,19 @@ static ZahtevKlijenta IzvadiIzListe(Obrada* o, ListaCvor* cvor)
     return z;
 }
 
+/// Uklanja iz liste čekanja sve zahteve jedne veze, bez odgovora.
+static void UkloniZahteve(Obrada* o, const IdVeze& veza)
+{
+    ListaCvor* cvor = Lista_Prvi(&o->cekanje);
+    while (cvor != nullptr) {
+        ListaCvor* sledeci = Lista_Sledeci(cvor);
+        if (IstaVeza(static_cast<const ZahtevKlijenta*>(Lista_Vrednost(cvor))->veza, veza)) {
+            IzvadiIzListe(o, cvor);
+        }
+        cvor = sledeci;
+    }
+}
+
 /// Prolazi listu čekanja posle svake promene raspoložive snage. Od početka odobrava redom dok
 /// prvi zahtev staje u H, a zatim sa kraja odbija ono što više nije pokriveno ni sa H ni sa R.
 static void ObradiListu(Obrada* o, uint64_t sada_ms, Red* izlaz)
@@ -195,6 +196,23 @@ static void VratiVisak(Obrada* o, Red* izlaz)
     PosaljiPovrat(o, static_cast<SnagaW>(visak), izlaz);
 }
 
+/// Beleži grešku protokola i traži prekid te veze. Klijent ostaje u HM1 do DISCONNECT-a, ali se
+/// njegove poruke do tada odbacuju, a zahtevi koji čekaju odmah uklanjaju, da ne bi dobili snagu.
+/// Upiti roditelju poslati zbog njih ostaju. `k` je nullptr ako veza nije registrovana.
+static void PrekiniZbogGreske(Obrada* o, Klijent* k, const IdVeze& veza, uint64_t sada_ms,
+                              Red* izlaz)
+{
+    ++o->brojaci.gresaka_protokola;
+    Poruka p = Poruka_Napravi(TipPoruke::PREKINI);
+    Posalji(izlaz, &p, veza);
+    if (k != nullptr) {
+        Iskljuci(o, k);
+        UkloniZahteve(o, veza);
+        ObradiListu(o, sada_ms, izlaz);
+        VratiVisak(o, izlaz);
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Registracija
 // ---------------------------------------------------------------------------------------------
@@ -228,7 +246,7 @@ static HashMapAkcija TraziId(uint64_t, void* vrednost, void* kontekst)
 }
 
 /// REGISTER od deteta. Dupli ID dobija odbijanje i prekid nove veze, a postojeća ostaje.
-static void ObradiRegister(Obrada* o, const Poruka* p, Red* izlaz)
+static void ObradiRegister(Obrada* o, const Poruka* p, uint64_t sada_ms, Red* izlaz)
 {
     if (IstaVeza(p->veza, o->roditelj)) {
         ++o->brojaci.gresaka_protokola;  // roditelj ne može da bude i dete na istoj vezi
@@ -239,7 +257,7 @@ static void ObradiRegister(Obrada* o, const Poruka* p, Red* izlaz)
         return;
     }
     if (postojeci != nullptr || !IspravnaRegistracija(&p->telo.reg)) {
-        PrekiniZbogGreske(o, postojeci, p->veza, izlaz);
+        PrekiniZbogGreske(o, postojeci, p->veza, sada_ms, izlaz);
         return;
     }
 
@@ -297,7 +315,7 @@ static void ObradiPowerReq(Obrada* o, Klijent* k, const Poruka* p, uint64_t sada
 {
     const TeloPowerReq* req = &p->telo.req;
     if (req->req_id <= k->poslednji_req_id) {
-        PrekiniZbogGreske(o, k, k->veza, izlaz);
+        PrekiniZbogGreske(o, k, k->veza, sada_ms, izlaz);
         return;
     }
     k->poslednji_req_id = req->req_id;
@@ -339,6 +357,16 @@ static void ObradiPowerReq(Obrada* o, Klijent* k, const Poruka* p, uint64_t sada
 /// Definisana je u delu Prekidi i gašenje.
 static void PonistiSve(Obrada* o, Razlog razlog, uint64_t sada_ms, Red* izlaz);
 
+/// Da li se polja odgovora slažu: odobrenje nosi razlog OK i iznos od 1 do `trazeno` (sme i manje
+/// od traženog), a odbijanje drugi razlog i iznos 0. Protokol to ne proverava.
+static bool IspravanOdgovor(const TeloPowerResp* resp, SnagaW trazeno)
+{
+    if (resp->odobreno == 0) {
+        return resp->razlog != Razlog::OK && resp->snaga == 0;
+    }
+    return resp->razlog == Razlog::OK && resp->snaga > 0 && resp->snaga <= trazeno;
+}
+
 /// POWER_RESP od roditelja: skida upit iz R tačno jednom i raspoređuje dobijenu snagu. Snaga iz
 /// odgovora na istekao upit se odmah vraća, jer je zahtev zbog kog je tražena već odbijen.
 static void ObradiPowerResp(Obrada* o, const Poruka* p, uint64_t sada_ms, Red* izlaz)
@@ -349,22 +377,22 @@ static void ObradiPowerResp(Obrada* o, const Poruka* p, uint64_t sada_ms, Red* i
         ++o->brojaci.gresaka_protokola;  // nepoznat ili ponovljen odgovor ne menja budžet
         return;
     }
-    const SnagaW dobijeno = resp->odobreno != 0 ? resp->snaga : 0;
-    if (dobijeno > upit.trazeno) {
-        // Više od traženog bi moglo da probije B. Prekid veze vraća obe strane na nulu, a čvor je
-        // već sada bez roditelja, da ne bi slao upite na vezu koja se gasi.
-        PrekiniZbogGreske(o, nullptr, o->roditelj, izlaz);
+    if (!IspravanOdgovor(resp, upit.trazeno)) {
+        // Ne zna se šta je roditelj upisao, a više od traženog bi probilo i B. Prekid veze vraća
+        // obe strane na nulu, a čvor je već sada bez roditelja, da ne bi slao upite na vezu koja
+        // se gasi.
+        PrekiniZbogGreske(o, nullptr, o->roditelj, sada_ms, izlaz);
         PonistiSve(o, Razlog::BEZ_RODITELJA, sada_ms, izlaz);
         return;
     }
     if (upit.istekao) {
-        if (dobijeno > 0) {
-            PosaljiPovrat(o, dobijeno, izlaz);
+        if (resp->snaga > 0) {
+            PosaljiPovrat(o, resp->snaga, izlaz);
         }
         return;
     }
     o->R -= upit.trazeno;
-    o->H += dobijeno;
+    o->H += resp->snaga;
     ObradiListu(o, sada_ms, izlaz);
     VratiVisak(o, izlaz);
 }
@@ -382,7 +410,7 @@ static void ObradiRelease(Obrada* o, Klijent* k, const Poruka* p, uint64_t sada_
         }
     } else {
         if (rel->req_id != 0 || rel->snaga == 0 || rel->snaga > k->odobreno) {
-            PrekiniZbogGreske(o, k, k->veza, izlaz);
+            PrekiniZbogGreske(o, k, k->veza, sada_ms, izlaz);
             return;
         }
         iznos = rel->snaga;
@@ -421,10 +449,10 @@ static void PosaljiStatus(const Obrada* o, Red* izlaz)
 }
 
 /// STATUS iz podstabla ide naviše nepromenjen, da Izvor vidi pravi id i parent_id.
-static void ObradiStatus(Obrada* o, Klijent* k, const Poruka* p, Red* izlaz)
+static void ObradiStatus(Obrada* o, Klijent* k, const Poruka* p, uint64_t sada_ms, Red* izlaz)
 {
     if (k->uloga != Uloga::AGREGATOR) {
-        PrekiniZbogGreske(o, k, k->veza, izlaz);
+        PrekiniZbogGreske(o, k, k->veza, sada_ms, izlaz);
     } else if (o->stanje_roditelja == StanjeRegistracije::AKTIVNA) {
         Poruka kopija = *p;
         Posalji(izlaz, &kopija, o->roditelj);
@@ -517,14 +545,7 @@ static void ObradiDisconnect(Obrada* o, const Poruka* p, uint64_t sada_ms, Red* 
         return;
     }
 
-    ListaCvor* cvor = Lista_Prvi(&o->cekanje);
-    while (cvor != nullptr) {
-        ListaCvor* sledeci = Lista_Sledeci(cvor);
-        if (IstaVeza(static_cast<const ZahtevKlijenta*>(Lista_Vrednost(cvor))->veza, p->veza)) {
-            IzvadiIzListe(o, cvor);
-        }
-        cvor = sledeci;
-    }
+    UkloniZahteve(o, p->veza);
     IdVeze veza = p->veza;
     HashMap_Obidji(&o->odobrenja, UkloniOdobrenjaVeze, &veza);
 
@@ -723,7 +744,7 @@ static void ObradiPorukuDeteta(Obrada* o, const Poruka* p, uint64_t sada_ms, Red
     } else if (p->tip == TipPoruke::RELEASE) {
         ObradiRelease(o, k, p, sada_ms, izlaz);
     } else {
-        ObradiStatus(o, k, p, izlaz);
+        ObradiStatus(o, k, p, sada_ms, izlaz);
     }
 }
 
@@ -731,7 +752,7 @@ void Obrada_Obradi(Obrada* o, const Poruka* ulaz, uint64_t sada_ms, Red* izlaz)
 {
     switch (ulaz->tip) {
     case TipPoruke::REGISTER:
-        ObradiRegister(o, ulaz, izlaz);
+        ObradiRegister(o, ulaz, sada_ms, izlaz);
         break;
     case TipPoruke::POWER_REQ:
     case TipPoruke::RELEASE:

@@ -453,6 +453,27 @@ TEST(Prekidi_OdbijenaRegistracija)
     Oslobodi(&c);
 }
 
+/// I odgovor na istekao upit mora da bude usklađen: neispravan iznos se ne vraća, već se veza
+/// prekida.
+TEST(Prekidi_NeskladanOdgovorPosleRoka)
+{
+    Ispitni c;
+    PROVERI(PripremiPovezan(&c, 100000, 100));
+    Zatrazi(&c, UREDJAJ_A, 1, 10000, 1000);
+    Tick(&c, T0 + 1001);
+    IsprazniIzlaz(&c);
+    Poruka p = Poruka_Napravi(TipPoruke::POWER_RESP);
+    p.telo.resp = {1, 1, Razlog::BUDZET, 10000};
+    Obradi(&c, &p, RODITELJ);
+    PROVERI(Sledeca(&c, TipPoruke::PREKINI, RODITELJ, &p));
+    while (Red_Uzmi(&c.izlaz, &p, 0) == IshodReda::Preuzeto) {
+        PROVERI(p.tip != TipPoruke::RELEASE);
+    }
+    PROVERI_JEDNAKO(1, c.o.brojaci.gresaka_protokola);
+    PROVERI(Stanje(&c, 0, 0, 0, 0));
+    Oslobodi(&c);
+}
+
 /// Odgovor veći od traženog radi isto što i REVOKE, a PARENT_DOWN zatim samo zakazuje vezu.
 TEST(Prekidi_PrevelikOdgovor)
 {

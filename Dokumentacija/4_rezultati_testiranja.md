@@ -89,11 +89,14 @@ Faza zahteva traje 6,3–6,4 s (oko 1.580 odgovora u sekundi), jer svaki odobren
 Ulazni agregatori (Region 1 i Podregion) nose skoro sav saobraćaj, a koren i Izvor vide samo
 upite za deficit. Memorija i broj handle-ova agregatora ne rastu tokom testa.
 
-## 4.4. Stress test 2: vreme odobravanja do korena (T2)
+## 4.4. Stress test 2: vreme odobravanja do korena (T2, Aleksa)
 
-> **Piše Aleksa (D4).** Merenje sa alatom Putanje (grupe `lokalno`, `medjucvor`, `koren`,
-> `izvor`, `pokriven`, `druga_snaga`) i raspodela kašnjenja po grupi i dubini. Prva merenja su
-> u `TESTIRANJE.md` („Trag jednog zahteva“).
+<!-- github -->
+Tekst se uključuje iz `dokumentacija-aleksa/D4.md`, odeljak 9.
+<!-- /github -->
+Detaljne tabele po grupama i dubini su u `TESTIRANJE.md`, odeljak „Stress test 2“.
+
+<!-- ukljuci: ../dokumentacija-aleksa/D4.md | od=## 9. | do=## 10. | bez_naslova -->
 
 ## 4.5. Curenje memorije i handle-ova (T3)
 
@@ -138,9 +141,14 @@ stekova sama troši memoriju), sa pet ciklusa (Potrošač sa šest krugova):
 | Agregator, Region 1 | 1.372.160 → 1.355.776 B | 76 → 76 | 10 → 8 |
 | Agregator, koren | 1.081.344 → 1.024.000 B | 78 → 78 | 10 → 8 |
 | Potrošač (posle 1. i 6. kruga) | 2.314.240 → 1.421.312 B | 55 → 55 | 4 → 4 |
+| Izvor, ponovila Aleksa sa v142 Release | 1.024.000 → 937.984 B | 59 → 59 | 6 → 3 |
 
 Ni u jednom programu privatna memorija, broj handle-ova ni broj niti ne rastu posle ponovljenog
 opterećenja, prekida i ponovnog povezivanja.
+
+Aleksa je proveru za Izvor ponovila sa v142 Release (poslednji red tabele), a test
+`Izvor_BezCurenjaHandleova` uz to 30 puta zaredom pokreće i gasi Izvor sa korenom i poredi broj
+handle-ova.
 
 **Izlaz niti i procesa.** Posle svakog merenja svi programi su ugašeni sa `q` i izašli su sami,
 sa izlaznim kodom 0, bez preostalih procesa. Vremena gašenja pod opterećenjem su u T4-K3.

@@ -181,10 +181,11 @@ U režimu sporog klijenta (`--spor`) uređaj pre povezivanja smanjuje prijemni b
 4 KB, pošalje sve zahteve bez čitanja i čeka. Bez toga bi Windows sam povećavao prijemni bafer i
 nepročitani odgovori bi stali u kernel, pa agregator sporog klijenta ne bi ni primetio.
 
-## 2.10. Budžet, invarijante, rokovi i prekidi
+## 2.10. Budžet, invarijante, rokovi i prekidi (Aleksa)
 
-> **Piše Aleksa (D3).** Ovaj odeljak obuhvata: oznake B, H, U, R i W i invarijantu
-> `U ≤ H`, `H + R ≤ B`, `U + W ≤ H + R`; obradu zahteva i primer deficita; rokove po dubini
-> stabla (MARGINA 300 ms); povrat snage i prag viška; prekide veza, REVOKE i karantin od 2 s sa
-> pretpostavkama i ograničenjem. Osnova je `DIZAJN.md`, odeljci „Stanje agregatora i
-> invarijanta“, „Obrada zahteva“, „Rokovi po dubini stabla“ i „Prekid veze“.
+<!-- github -->
+Odeljak je napisala Aleksa (D3). Izvor je `dokumentacija-aleksa/D3.md`, a u objedinjeni dokument
+se uključuje automatski, sa naslovima prenumerisanim pod 2.10.
+<!-- /github -->
+
+<!-- ukljuci: ../dokumentacija-aleksa/D3.md | od=## 1. | broj=2.10 | slike=slike/d3_rokovi.png:Rok se na svakom nivou skraćuje za 300 ms;slike/d3_karantin.png:Snaga prekinute veze ostaje u U roditelja još 2 s (karantin) -->

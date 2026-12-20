@@ -1,6 +1,5 @@
 # 5. Zaključak
 
-> Nacrt zajedničkog poglavlja (D5). Aleksa ga pregleda i dopunjuje svojim delom.
 
 Napravljen je sistem od tri programa koji raspoređuje snagu u stablu agregatora proizvoljne
 dubine, uz osnovni zahtev da zbir odobrene snage u delu mreže nikad ne pređe budžet tog dela.

@@ -21,6 +21,7 @@ const AKCENT = "1F4E79";
 // ---- delovi teksta: **podebljano**, `kod`, *kurziv* ----
 function runovi(tekst, osnova = {}) {
   const out = [];
+  tekst = tekst.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
   const re = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g;
   let i = 0, m;
   while ((m = re.exec(tekst)) !== null) {
@@ -70,9 +71,63 @@ function tabela(redovi) {
 
 let instanca = 0;      // svaka numerisana lista počinje od 1
 
+// <!-- ukljuci: putanja | od=## 1. | do=# Rezultati | broj=2.10 | bez_naslova | slike=a.png:natpis;b.png:natpis -->
+// Uzima deo drugog Markdown fajla (od naslova "od" do naslova "do"), izbacuje naslove prvog nivoa i
+// interne napomene ("> **Nacrt", "> **Pre predaje"), naslove "## N. X" prenumeriše u "### broj.N. X",
+// "### X" spušta na "#### X", a Mermaid blokove redom zamenjuje slikama.
+function ukljuci(direktiva) {
+  const delovi = direktiva.split("|").map((d) => d.trim());
+  const op = {};
+  for (const d of delovi.slice(1)) {
+    const i = d.indexOf("=");
+    op[i < 0 ? d : d.slice(0, i).trim()] = i < 0 ? true : d.slice(i + 1).trim();
+  }
+  const sve = fs.readFileSync(path.join(DIR, delovi[0]), "utf8").replace(/\r/g, "").split("\n");
+  let od = op.od ? sve.findIndex((l) => l.startsWith(op.od)) : 0;
+  if (od < 0) throw new Error(`nema "${op.od}" u ${delovi[0]}`);
+  let doo = op.do ? sve.findIndex((l, i) => i > od && l.startsWith(op.do)) : sve.length;
+  if (doo < 0) doo = sve.length;
+  const slike = (op.slike || "").split(";").filter(Boolean).map((x) => x.split(":"));
+  const out = [];
+  let prvi = true;
+  for (let i = od; i < doo; i++) {
+    const l = sve[i];
+    if (/^# /.test(l)) continue;
+    if (/^> \*\*(Nacrt|Pre predaje)/.test(l)) {
+      while (i + 1 < doo && sve[i + 1].startsWith(">")) i++;
+      continue;
+    }
+    if (l.startsWith("```mermaid")) {
+      while (i + 1 < doo && !sve[i + 1].startsWith("```")) i++;
+      i++;
+      const [slika, natpis] = slike.shift() || [];
+      if (slika) out.push(`![${natpis || ""}](${slika})`);
+      continue;
+    }
+    const n = l.match(/^## (\d+)\. (.*)$/);
+    if (n || l.startsWith("## ")) {
+      if (op.bez_naslova && prvi) { prvi = false; continue; }
+      prvi = false;
+      out.push(n && op.broj ? `### ${op.broj}.${n[1]}. ${n[2]}` : "#" + l);
+      continue;
+    }
+    if (l.startsWith("### ")) { out.push("#" + l); continue; }
+    out.push(l);
+  }
+  return out;
+}
+
 function poglavlje(fajl) {
   let uListi = false;
-  const linije = fs.readFileSync(path.join(DIR, fajl), "utf8").replace(/\r/g, "").split("\n");
+  const linije = [];
+  let github = false;   // tekst između <!-- github --> i <!-- /github --> je samo za GitHub
+  for (const l of fs.readFileSync(path.join(DIR, fajl), "utf8").replace(/\r/g, "").split("\n")) {
+    if (l.trim() === "<!-- github -->") { github = true; continue; }
+    if (l.trim() === "<!-- /github -->") { github = false; continue; }
+    if (github) continue;
+    const m = l.match(/^<!-- ukljuci: (.*) -->$/);
+    if (m) linije.push(...ukljuci(m[1])); else linije.push(l);
+  }
   const out = [];
   let i = 0;
   const pasus = (tekst, opcije = {}) => new Paragraph({ spacing: { after: 120 }, ...opcije, children: runovi(tekst) });
@@ -82,6 +137,7 @@ function poglavlje(fajl) {
     if (!/^(\s*)\d+\.\s/.test(l)) uListi = false;
     if (l.startsWith("# ")) { out.push(new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun(l.slice(2))] })); i++; continue; }
     if (l.startsWith("## ")) { out.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun(l.slice(3))] })); i++; continue; }
+    if (l.startsWith("#### ")) { out.push(new Paragraph({ heading: HeadingLevel.HEADING_4, children: [new TextRun(l.slice(5))] })); i++; continue; }
     if (l.startsWith("### ")) { out.push(new Paragraph({ heading: HeadingLevel.HEADING_3, children: [new TextRun(l.slice(4))] })); i++; continue; }
     if (l.startsWith("```")) {
       i++;
@@ -181,6 +237,9 @@ const doc = new Document({
       { id: "Heading3", name: "Heading 3", basedOn: "Normal", next: "Normal", quickFormat: true,
         run: { font: FONT, size: 22, bold: true },
         paragraph: { spacing: { before: 200, after: 100 }, keepNext: true, outlineLevel: 2 } },
+      { id: "Heading4", name: "Heading 4", basedOn: "Normal", next: "Normal", quickFormat: true,
+        run: { font: FONT, size: 21, bold: true, italics: true },
+        paragraph: { spacing: { before: 160, after: 80 }, keepNext: true, outlineLevel: 3 } },
     ],
   },
   numbering: { config: [

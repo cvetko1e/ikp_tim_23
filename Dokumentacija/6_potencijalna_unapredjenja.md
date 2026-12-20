@@ -1,6 +1,5 @@
 # 6. Potencijalna unapređenja
 
-> Nacrt zajedničkog poglavlja (D5). Aleksa ga pregleda i dopunjuje.
 
 1. **Ograničeno trajanje odobrenja (lease).** Svako odobrenje bi važilo zadato vreme, posle kog
    uređaj sam prestaje da koristi snagu ako ga ne obnovi. Tada roditelj ne bi zavisio od toga da

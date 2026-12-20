@@ -60,9 +60,9 @@ Ukupno 146 testova.
 
 ## 3.2. Strukture obrade i Izvora (Aleksa)
 
-> **Piše Aleksa (D4).** Hash mapa (HashMap, A1), dvostruko spregnuta lista čekanja, red
-> karantina, stablo čvorova Izvora (prvo dete, sledeći brat), stanje Izvora i trag zahteva, uz
-> njihove testove (`test_hashmap.cpp` 12, `test_lista.cpp` 10, `test_karantin.cpp` 8,
-> `test_stablo.cpp` 12, `test_izvor_stanje.cpp` 15) i testove obrade, prekida, Izvora i alata
-> Putanje (`test_obrada.cpp` 38, `test_prekidi.cpp` 29, `test_izvor.cpp` 16,
-> `test_putanja.cpp` 17). Ukupno 157 testova.
+<!-- github -->
+Odeljak je napisala Aleksa (D4). Izvor je `dokumentacija-aleksa/D4.md`, a u objedinjeni dokument
+se uključuje automatski, sa naslovima prenumerisanim pod 3.2.
+<!-- /github -->
+
+<!-- ukljuci: ../dokumentacija-aleksa/D4.md | od=## 1. | do=# Rezultati testiranja | broj=3.2 -->

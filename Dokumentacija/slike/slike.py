@@ -156,6 +156,48 @@ def stablo():
     s.sacuvaj("stablo.svg")
 
 
+def rokovi():
+    """D3: rok se nosi u poruci i na svakom nivou skraćuje za 300 ms."""
+    s = Slika(1060, 130)
+    imena = ["Uređaj", "Podregion", "Region 2", "Koren", "Izvor"]
+    roks = ["5.000 ms", "4.700 ms", "4.400 ms", "4.100 ms"]
+    for i, ime in enumerate(imena):
+        s.kutija(20 + i * 210, 35, 150, 60, [ime], "spolja" if ime == "Izvor" else "nit")
+    for i, r in enumerate(roks):
+        x1, x2 = 170 + i * 210, 230 + i * 210
+        s.strelica([(x1, 65), (x2, 65)], r, poz=((x1 + x2) / 2, 55))
+    s.sacuvaj("d3_rokovi.svg")
+
+
+def karantin():
+    """D3: snaga prekinute veze ostaje u U roditelja još 2 s (karantin)."""
+    s = Slika(1000, 640)
+    uc = {"U1": 120, "R1": 370, "K": 620, "R2": 870}
+    naz = {"U1": ["Uređaj u Regionu 1"], "R1": ["Region 1"], "K": ["Koren, B = 100 kW"], "R2": ["Region 2"]}
+    for k, x in uc.items():
+        s.kutija(x - 105, 15, 210, 50, naz[k], "nit")
+        s.el.append(f'<line x1="{x}" y1="65" x2="{x}" y2="625" stroke="#999" stroke-width="1.2" stroke-dasharray="4 4"/>')
+
+    def beleska(x1, x2, y, tekst):
+        s.el.append(f'<rect x="{x1}" y="{y}" width="{x2 - x1}" height="30" rx="4" fill="#fdf0d5" stroke="#b7791f"/>')
+        s.el.append(f'<text x="{(x1 + x2) / 2}" y="{y + 20}" font-size="13" text-anchor="middle">{tekst}</text>')
+
+    beleska(20, 720, 85, "uređaj drži svih 100 kW")
+    s.strelica([(370, 150), (615, 150)], "veza puca", poz=(492, 142), isprekidana=True)
+    s.el.append('<text x="604" y="156" font-size="16" fill="#b00" font-weight="bold">✕</text>')
+    s.strelica([(370, 200), (125, 200)], "REVOKE", poz=(247, 192))
+    beleska(20, 230, 220, "prestaje da troši")
+    beleska(520, 720, 270, "100 kW u karantinu, i dalje u U")
+    s.strelica([(870, 340), (625, 340)], "traži 100 kW", poz=(747, 332))
+    s.strelica([(620, 385), (865, 385)], "odbijeno (BUDZET)", poz=(742, 377))
+    beleska(500, 740, 425, "posle 2 s snaga je slobodna")
+    s.strelica([(870, 500), (625, 500)], "traži 100 kW", poz=(747, 492))
+    s.strelica([(620, 545), (865, 545)], "odobreno", poz=(742, 537))
+    s.sacuvaj("d3_karantin.svg")
+
+
 if __name__ == "__main__":
     komponente()
     stablo()
+    rokovi()
+    karantin()

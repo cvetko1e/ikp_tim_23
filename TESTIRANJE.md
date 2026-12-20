@@ -11,6 +11,12 @@ očekivani ishodi su iz dokumenta PODELA_RADA, odeljak 6. Stress test 1 i UMDH n
   naveden opseg iz sva tri pokretanja. Merenje sa 10.000 zahteva je pokrenuto jednom.
 - **Vremena** su iz CSV-a Potrošača i tragova (`GetTickCount64`, korak oko 16 ms), a stanje je iz
   prikaza Izvora, koji se osvežava jednom u sekundi.
+- **T4-K** (Konstantin) je meren na drugom računaru i sa drugim prevodiocem: `main` (`faaaf89`) uz
+  ispis broja pokušaja povezivanja u Agregatoru, MinGW g++ 15.2 (`-O1`), AMD Ryzen 7 5700X3D
+  (16 logičkih procesora), 24 GB, Windows 10 IoT Enterprise LTSC (19044). I ovde je svaki
+  scenario pokrenut tri puta, sa istim ishodom, i naveden je opseg. Vreme gašenja je od slanja
+  `q` ili Ctrl+C u konzolu programa do izlaska procesa, a meri ga pomoćna skripta koja nije u
+  repozitorijumu.
 
 ID-jevi: 1 je koren, 2 Region 1, 3 Region 2, 4 Podregion (ispod Regiona 2). Uređaji su od 1000.
 
@@ -31,9 +37,19 @@ ID-jevi: 1 je koren, 2 Region 1, 3 Region 2, 4 Podregion (ispod Regiona 2). Ure�
 | T4-Z | Region 1 drži svih 100 kW korena i **uredno** se ugasi, a Region 2 traži 100 kW | nema preklapanja | Region 2 dobija snagu 2,02–2,03 s pošto je uređaj prestao da je koristi | prolazi |
 | T4-Z | isto, ali se Region 1 **nasilno** ugasi | nema preklapanja | 2,03–2,06 s | prolazi |
 | T4-Z | opoziv odložen preko 2 s | izmeriti trajanje preklapanja | | nije urađeno |
-| T4-K1 | 100 veza, više od 64 sa neposlatim podacima, spor klijent | | | popunjava Konstantin |
-| T4-K2 | dupli ID, poruka pre potvrde, ponovna veza i stari događaj | | | popunjava Konstantin |
-| T4-K3 | pun red, prekid tokom slanja, nedostupan roditelj, q i Ctrl+C | | | popunjava Konstantin |
+| T4-K1 | Izvor → 1 → 2, B Regiona 20.000 kW. Na Regionu 100 uređaja po 100 zahteva od 1 do 20 kW | svi odgovori stižu | 10.000 od 10.000, p99 2,91–3,37 ms | prolazi |
+| T4-K1 | isto, dok na istom Regionu spor klijent (`--spor`, 10.000 zahteva) ne čita odgovore | ostali napreduju, spor klijent se odvaja (bafer preko 64 KB ili 5 s bez pražnjenja) | ostalih 100 uređaja: 10.000 od 10.000, p99 3,21–3,35 ms. Spor klijent je odvojen u sva tri pokretanja (`sporih klijenata 1`) | prolazi |
+| T4-K2 | Drugi agregator sa ID-jem 2 ispod korena dok pravi agregator 2 radi, 7 s | `DUPLI_ID` samo za novu vezu, pravi agregator 2 radi dalje, bez povezivanja u krug | 4 odbijene registracije za 7 s, novi pokušaj oko 2 s posle prekida. Uređaji na pravom agregatoru 2: 1.000 od 1.000 odobreno | prolazi |
+| T4-K2 | Drugi Potrošač sa istim ID-jem uređaja (1500) dok prvi radi | drugi ne dobija ništa dok prvi ne ode | 3 odbijene registracije. Prvi zahtev drugog poslat je 1,88–1,95 s posle kraja prvog, a zatim je 5 od 5 odobreno | prolazi |
+| T4-K2 | Sirov TCP klijent šalje POWER_REQ pre REGISTER, pa REGISTER i isti zahtev | bez odgovora i bez dodele, pa uredna obrada | bez odgovora, veza ostaje otvorena, Region beleži 1 grešku protokola. Posle `REGISTER_ACK` isti `req_id` 1 je odobren | prolazi |
+| T4-K2 | 50 uređaja radi na Regionu, koren se nasilno ugasi i posle 0,5 s ponovo pokrene | REVOKE uređajima, `BEZ_RODITELJA` dok nema veze, nova veza tek posle 2 s | Region se ponovo povezao posle 2,05–2,09 s. Svih 50 uređaja je dobilo REVOKE. Svih 20.000 zahteva ima odgovor: 2.898–2.997 odobreno, ostali `BEZ_RODITELJA`, jer su ih uređaji potrošili dok koren nije radio. 0 prekršaja | prolazi |
+| T4-K3 | Agregator čiji roditelj ne radi, 5 s, pa `q` | ponavlja pokušaj (pauza 1 s posle neuspeha), gasi se odmah | 3 pokušaja za 5 s (connect ka zatvorenom portu traje do 1 s, pa pauza 1 s), gašenje 84–117 ms | prolazi |
+| T4-K3 | Potrošač (10 uređaja) bez agregatora, Ctrl+C posle 3 s | izlazi odmah | 126–128 ms, izlazni kod 3 | prolazi |
+| T4-K3 | Potrošač sa 100 uređaja se nasilno ugasi usred slanja | Region radi dalje, snaga ostaje u karantinu 2 s | U Regiona 1.031–1.075 kW, pa U = 0 na prikazu Izvora 2,97–3,04 s posle gašenja (karantin 2 s, STATUS i prikaz jednom u sekundi) | prolazi |
+| T4-K3 | Pod opterećenjem (100 uređaja po 2.000 zahteva) `q` i Ctrl+C Potrošaču | izlazi, bez zaglavljenih niti | Ctrl+C 125–128 ms, `q` 44–155 ms, krug označen kao prekinut, izlazni kod 3 | prolazi |
+| T4-K3 | Isto opterećenje, `q` ili Ctrl+C Izvoru | izlazi, koren i Region nastavljaju | Ctrl+C 126–142 ms, `q` 189 ms, izlazni kod 0. Uređaji dobijaju REVOKE i dalje odgovore (`BEZ_RODITELJA`, `ODOZGO`), bez izgubljenih | prolazi |
+| T4-K3 | Isto opterećenje, `q` ili Ctrl+C Regionu | izlazi, bez prekršaja | `q` 84–128 ms, Ctrl+C 126 ms, izlazni kod 0, 0 prekršaja. Uređaji odustaju posle 10 pokušaja povezivanja (20,7–20,8 s), izlazni kod 3 | prolazi |
+| T4-K3 | Koren bez roditelja i dece, `q` ili Ctrl+C | izlazi | 136–933 ms: do 1 s kada je u toku connect ka Izvoru koji ne radi | prolazi |
 
 Delovi koji zahtevaju tačan redosled poruka ne mogu pouzdano da se izazovu preko mreže, pa ih
 dokazuju testovi bez soketa:
@@ -45,6 +61,17 @@ dokazuju testovi bez soketa:
 | T4-A3 | odgovor između dva TICK-a posle isteka | `Prekidi_OdgovorIzmedjuTickova` |
 | T4-A4 | STATUS deteta pre roditelja | `Stablo_DetePreRoditelja` |
 | T4-A5 | upit i RELEASE(0, x) sa opozvane veze | `Prekidi_OpozvanoDete` |
+| T4-K1 | više od 64 veze sa neposlatim podacima u isto vreme | `Slanje_ViseOd64VezaSaZaostatkom`, `Mreza_StoVezaPrivremenaObrada` |
+| T4-K1 | spor klijent po veličini bafera i po vremenu | `Slanje_SporKlijentPrekoMaxBafera`, `Slanje_SporKlijentPoVremenu`, `Slanje_MrezaPrijavljujePrekidSporeVeze` |
+| T4-K2 | poruka posle odbijenog REGISTER-a i zahtev sa stare veze na istom soketu | `Obrada_OdbijenaVezaOstajeIskljucena`, `Obrada_ZahtevNeregistrovaneVeze` |
+| T4-K2 | stari događaj: odgovor ili PARENT_DOWN stare veze ne menja novu | `Obrada_OdgovorStareVeze`, `Slanje_ZatvorenaVezaPamtiBroj`, `Roditelj_PogresanBroj`, `Uredjaj_OdgovorPrePotvrdeNoveVezeJeNepoznat` |
+| T4-K2 | razmak od 1 s između dva pokušaja povezivanja | `Roditelj_RazmakIzmedjuPokusaja`, `Roditelj_GasenjeTokomRazmaka` |
+| T4-K3 | pun red: proizvođač čeka, SHUTDOWN i na punom redu | `Red_ZavrsiUlazNaPunomRedu`, `Red_UzimanjeBudiProizvodjaca`, `Red_ZatvaranjeBudiProizvodjaca`, `Mreza_ZatvorenUlazniRedZadrzavaSokete` |
+| T4-K3 | gašenje sa neposlatim podacima i bez roditelja; dvostruko zatvaranje | `Slanje_GasenjeRokIstice`, `Slanje_ZatvoriBezBaferaIPogresanBroj`, `Cvor_GasenjeDokRoditeljNijeDostupan`, `Mreza_GasenjeSaAktivnimVezama`, `Soket_ZatvoriDvaput` |
+
+Pun red i dvostruko zatvaranje se sa pravim programima ne vide spolja. U svim pokretanjima T4-K
+svaki proces je izašao sam, sa očekivanim izlaznim kodom (0, odnosno 3 za Potrošač čiji test nije
+završen), bez pada i bez preostalih procesa.
 
 ## Dodela roditelja i H deteta
 
@@ -214,5 +241,15 @@ Potrosac.exe --agregator 127.0.0.1:6002 --prvi-id 1030 --snaga 120
 ```
 
 Za T4-A3 Izvoru dodati `--kasnjenje-ms 6000` i povezati četiri agregatora u niz. Nasilno gašenje
-je `taskkill /F /PID`. Trenutke gašenja i ponovne zahteve je pri ovom merenju zadavala pomoćna
+je `taskkill /F /PID`.
+
+Za T4-K1 (Izvor na 7000, koren ID 1 na 7001, Region ID 2 na 7002 sa budžetom 20000):
+
+```
+Potrosac.exe --agregator 127.0.0.1:7002 --prvi-id 5000 --zahteva 10000 --snaga 0.001-0.001 --spor
+Potrosac.exe --agregator 127.0.0.1:7002 --prvi-id 2000 --uredjaja 100 --zahteva 100 --snaga 1-20 --zadrzavanje-ms 10
+```
+
+Drugi Potrošač se pokreće 1,5 s posle sporog. Za dupli ID u T4-K2 se drugi Agregator pokreće sa
+istim `--id 2`, a drugi Potrošač sa istim `--prvi-id`. Trenutke gašenja i ponovne zahteve je pri ovom merenju zadavala pomoćna
 skripta koja nije u repozitorijumu.

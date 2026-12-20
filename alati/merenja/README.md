@@ -20,8 +20,10 @@ rezultate. Koriste se samo za testiranje; nisu deo rešenja. Rezultati merenja o
 
 ## Pokretanje
 
-Svi argumenti su apsolutne putanje u Windows obliku (`C:\...`). `t2.py`, `t2_obrada.py` i `t4z.py`
-ne koriste `konzola.exe`: programe gase sa Ctrl+Break, jer ih pokreću u sopstvenoj grupi procesa.
+Svi argumenti su apsolutne putanje u Windows obliku (`C:\...`). `t2.py` i `t4z.py` ne koriste
+`konzola.exe`: programe gase sa Ctrl+Break, jer ih pokreću u sopstvenoj grupi procesa. `t2_obrada.py`
+samo čita rezultate. `t2.py` završava sa kodom 1 ako neki program nije izašao sa 0, ako ima
+prekršaja ili ako `Putanje.exe` ne potvrdi kriterijum.
 
 Konačni T2 je tri puta pokrenut `t2.py` (krugovi 1, 2 i 3), pa jednom `t2_obrada.py IZLAZ 1 2 3`.
 T4-Z je `t4z.py` za `uredno` i `nasilno` sa 1000, 5000 i 10000 ms, po tri puta.

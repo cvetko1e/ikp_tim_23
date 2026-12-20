@@ -8,6 +8,7 @@
 # stanje sa 100 uredjaja, pa meri jedan uredjaj po grani sa po 1.000 zahteva (izolovano), zatim 10 uredjaja
 # po 1.000 i 100 uredjaja po 100 zahteva na obe grane, uz PerfMon brojace (typeperf). Na kraju gasi programe
 # (Ctrl+Break) i za svako merenje pokrece Putanje.exe. Obrada svih krugova: t2_obrada.py.
+# Zavrsava sa kodom 1 ako neki program nije izasao sa 0, ako ima prekrsaja ili ako Putanje.exe ne vrati 0.
 import os, re, signal, subprocess, sys, time
 
 BIN, IZLAZ, KRUG = sys.argv[1:4]
@@ -18,7 +19,8 @@ os.makedirs(OUT, exist_ok=True)
 
 P = 7600                       # port Izvora; agregator i je na P + i
 RODITELJ = {1: 0, 2: 1, 3: 1, 4: 3}
-NAJMANJE = 500                 # kriterijum tima: najmanje 500 uzoraka po grani u svakom krugu (10 uredjaja)
+NAJMANJE = 500                 # kriterijum tima za 10 uredjaja: najmanje 500 uzoraka po grani u svakom krugu;
+                               # isti prag vazi i za izolovana merenja, koja imaju po 1.000 uzoraka
 N = subprocess.DEVNULL
 CG = subprocess.CREATE_NEW_PROCESS_GROUP
 BROJACI = (["\\Processor(_Total)\\% Processor Time", "\\System\\Context Switches/sec",
@@ -27,6 +29,7 @@ BROJACI = (["\\Processor(_Total)\\% Processor Time", "\\System\\Context Switches
               for c in ("ID Process", "% Processor Time", "Private Bytes", "Thread Count", "Handle Count")]
            + [f"\\Thread({p}*)\\Context Switches/sec" for p in ("Izvor", "Agregator", "Potrosac")])
 procesi = []
+greske = []
 
 
 def slucaj(ime, prag_korena, prag_ostalih):
@@ -94,14 +97,18 @@ def slucaj(ime, prag_korena, prag_ostalih):
         q.wait(15)
     prekrsaji = [re.search(r"Prekrsaja: (\d+)", open(f"{d}agregator{i}.txt").read())[1] for i in (1, 2, 3, 4)]
     print("izlazni kodovi", [q.returncode for q in procesi], "| prekrsaji", prekrsaji)
+    if any(q.returncode != 0 for q in procesi) or any(x != "0" for x in prekrsaji):
+        greske.append(f"{ime}: izlazni kod ili prekrsaj")
 
     for naziv, (trajanje, ok) in r.items():
-        najmanje = str(NAJMANJE) if naziv != "u100" else "1"   # za 100 uredjaja praga nema
+        najmanje = str(NAJMANJE) if naziv != "u100" else "1"   # za 100 uredjaja praga nema (samo poredjenje)
         q = subprocess.run([E + "Putanje.exe", "--koren", "1", "--potrosac", f"{d}{naziv}.csv",
                             *sum([["--trag", x] for x in tragovi], []), "--cilj", ime, "--najmanje", najmanje,
                             "--izlaz", f"{d}{naziv}_putanje.csv"], capture_output=True, text=True)
         open(f"{d}{naziv}_izvestaj.txt", "w").write(q.stdout + q.stderr)
         print(f"== {ime}/{naziv}: {trajanje} ms, provera {ok}, Putanje kod {q.returncode}")
+        if q.returncode != 0 or ok != "DA":
+            greske.append(f"{ime}/{naziv}: Putanje kod {q.returncode}, provera Potrosaca {ok}")
         print("\n".join(l for l in q.stdout.splitlines() if re.match(r"^[24] |Cilj|  \w+ +[1-9]", l)), flush=True)
 
 
@@ -113,3 +120,7 @@ finally:
     for q in procesi:
         if q.poll() is None:
             q.kill()
+if greske:
+    print("GRESKE:\n  " + "\n  ".join(greske))
+    sys.exit(1)
+print("krug zavrsen bez gresaka")

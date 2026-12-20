@@ -4,11 +4,13 @@
 # Grupe (lokalno, koren, izvor, pokriven, druga_snaga, bez_putanje, ...) i percentile racuna nezavisno od
 # Putanje.exe, iz CSV-a Potrosaca i tragova cvorova, pa ih poredi sa izvestajem Putanje.exe. Ispisuje
 # broj razlika (ocekivano 0), raspored grupa, p50/p95/p99/max ciljne grupe po ulaznom cvoru za sve krugove
-# zajedno, proveru kriterijuma broja uzoraka i proseke PerfMon brojaca.
+# zajedno, proveru kriterijuma broja uzoraka i proseke PerfMon brojaca. Obradjuje one slucajeve koje
+# t2.py jeste izmerio (vidi SLUCAJEVI u t2.py), ali iste u svim navedenim krugovima.
 import collections, csv, os, re, statistics, sys
 
 IZLAZ, KRUGOVI = sys.argv[1], sys.argv[2:]
-SLUCAJEVI = ["lokalno", "koren", "izvor"]
+SVI_SLUCAJEVI = ["lokalno", "koren", "izvor"]
+ULAZI = (2, 4)                # Region 1 i Podregion
 MERENJA = ["izol2", "izol4", "u10", "u100"]
 NAJMANJE_KRUG, NAJMANJE_UKUPNO = 500, 1500     # kriterijum tima, za merenje sa 10 uredjaja
 
@@ -19,6 +21,15 @@ def fajl(k, ime):
 
 def ucitaj(putanja):
     return list(csv.DictReader(open(putanja)))
+
+
+SLUCAJEVI = [s for s in SVI_SLUCAJEVI if os.path.exists(fajl(KRUGOVI[0], f"{s}_trag1.csv"))]
+if not SLUCAJEVI:
+    raise SystemExit(f"nema merenja u {fajl(KRUGOVI[0], '')}")
+for k in KRUGOVI:
+    for s in SLUCAJEVI:
+        if not os.path.exists(fajl(k, f"{s}_trag1.csv")):
+            raise SystemExit(f"krug {k} nema slucaj {s}")
 
 
 def percentil(a, p):           # a je sortiran; najmanja vrednost od koje je bar p% uzoraka manje ili jednako
@@ -71,6 +82,8 @@ for k in KRUGOVI:
         for n in MERENJA:
             potrosac = ucitaj(fajl(k, f"{s}_{n}.csv"))
             putanje = ucitaj(fajl(k, f"{s}_{n}_putanje.csv"))
+            if len(potrosac) != len(putanje):
+                raise SystemExit(f"krug {k}, {s}/{n}: Potrosac ima {len(potrosac)} redova, a Putanje {len(putanje)}")
             po_grupi = collections.defaultdict(list)
             for p, a in zip(potrosac, putanje):
                 g, d, u = grupa(zapisi, p)
@@ -105,8 +118,18 @@ for s in SLUCAJEVI:
             print(f"{s:8}{n:6} ulaz {u} dubina {d} n={len(x):6} p50 {percentil(x, 50) / 1000:.3f} "
                   f"p95 {percentil(x, 95) / 1000:.3f} p99 {percentil(x, 99) / 1000:.3f} max {x[-1] / 1000:.3f}  "
                   f"({p50_krug}) po krugu {po_krugu}")
-            if n == "u10":
-                kriterijum &= min(po_krugu) >= NAJMANJE_KRUG and len(x) >= NAJMANJE_UKUPNO
+# Kriterijum se proverava za obe grane svakog slucaja; grana bez ijednog uzorka ciljne grupe ne prolazi.
+for s in SLUCAJEVI:
+    for u in ULAZI:
+        v = collections.defaultdict(list)
+        for (a, b, ul, g, d), w in uzorci.items():
+            if (a, b, ul, g) == (s, "u10", u, s):
+                for k, y in w.items():
+                    v[k] += y
+        po_krugu = [len(v.get(k, [])) for k in KRUGOVI]
+        if min(po_krugu) < NAJMANJE_KRUG or sum(po_krugu) < NAJMANJE_UKUPNO:
+            kriterijum = False
+            print(f"kriterijum nije ispunjen: {s}, ulaz {u}, po krugu {po_krugu}")
 print(f"\nkriterijum za 10 uredjaja (bar {NAJMANJE_KRUG} po grani u svakom krugu i {NAJMANJE_UKUPNO} ukupno): "
       f"{'DA' if kriterijum else 'NE'}")
 
@@ -140,3 +163,6 @@ for s in SLUCAJEVI:
                     if w:
                         Q[p + " kontekst/s"].append(sum(w))
         print(f"{s}/{n} ({br} uzoraka): " + "; ".join(f"{a} {statistics.mean(v):.1f}/{max(v):.1f}" for a, v in Q.items()))
+
+if razlika_grupa or razlika_percentila or not kriterijum:
+    sys.exit(1)

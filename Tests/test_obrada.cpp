@@ -40,21 +40,51 @@ TEST(Obrada_Registracija)
     Oslobodi(&c);
 }
 
+/// Poruke primljene posle odbijenog REGISTER-a ne smeju ponovo da aktiviraju istu vezu.
+TEST(Obrada_OdbijenaVezaOstajeIskljucena)
+{
+    Ispitni c;
+    PROVERI(PripremiPovezan(&c, 100000, 100));
+    Zatrazi(&c, UREDJAJ_A, 1, 100000, 5000);
+    PROVERI(Upitano(&c, 1, 100000, 4700));
+    Odgovor(&c, 1, 100000);
+    PROVERI(Odgovoreno(&c, UREDJAJ_A, 1, Razlog::OK, 100000));
+    Vrati(&c, UREDJAJ_A, 1, 0);
+
+    const IdVeze odbijena = {50, 5};
+    Registruj(&c, odbijena, Uloga::UREDJAJ, 1001, 0);
+    Poruka p;
+    PROVERI(Sledeca(&c, TipPoruke::REGISTER_ACK, odbijena, &p));
+    PROVERI(p.telo.ack.status == StatusRegistracije::DUPLI_ID);
+    PROVERI(Sledeca(&c, TipPoruke::PREKINI, odbijena, &p));
+    Registruj(&c, odbijena, Uloga::UREDJAJ, 1003, 0);
+    Zatrazi(&c, odbijena, 1, 100000, 5000);
+    PROVERI(Prazan(&c));
+    PROVERI_JEDNAKO(2, c.o.br_uredjaja);
+    PROVERI(Stanje(&c, 100000, 0, 0, 0));
+    Zatrazi(&c, UREDJAJ_B, 1, 100000, 5000);
+    PROVERI(Odgovoreno(&c, UREDJAJ_B, 1, Razlog::OK, 100000));
+    Oslobodi(&c);
+}
+
 /// ID van opsega uloge, uređaj sa budžetom i druga registracija na istoj vezi prekidaju vezu.
 TEST(Obrada_NeispravnaRegistracija)
 {
     Ispitni c;
     PROVERI(Pripremi(&c, 100000, 30));
     Poruka p;
-    Registruj(&c, UREDJAJ_A, Uloga::UREDJAJ, 999, 0);
-    PROVERI(Sledeca(&c, TipPoruke::PREKINI, UREDJAJ_A, &p));
-    Registruj(&c, UREDJAJ_A, Uloga::UREDJAJ, 1001, 5);
-    PROVERI(Sledeca(&c, TipPoruke::PREKINI, UREDJAJ_A, &p));
+    const IdVeze los_id = {50, 5}, los_budzet = {60, 6}, van_opsega = {70, 7};
+    Registruj(&c, los_id, Uloga::UREDJAJ, 999, 0);
+    PROVERI(Sledeca(&c, TipPoruke::PREKINI, los_id, &p));
+    Registruj(&c, los_id, Uloga::UREDJAJ, 1001, 0);
+    PROVERI(Prazan(&c));
+    Registruj(&c, los_budzet, Uloga::UREDJAJ, 1001, 5);
+    PROVERI(Sledeca(&c, TipPoruke::PREKINI, los_budzet, &p));
     Registruj(&c, DETE, Uloga::AGREGATOR, 0, 5000);
     PROVERI(Sledeca(&c, TipPoruke::PREKINI, DETE, &p));
-    Registruj(&c, DETE, Uloga::AGREGATOR, 1000, 5000);
-    PROVERI(Sledeca(&c, TipPoruke::PREKINI, DETE, &p));
-    PROVERI_JEDNAKO(0, HashMap_Broj(&c.o.klijenti));
+    Registruj(&c, van_opsega, Uloga::AGREGATOR, 1000, 5000);
+    PROVERI(Sledeca(&c, TipPoruke::PREKINI, van_opsega, &p));
+    PROVERI_JEDNAKO(0, c.o.br_uredjaja + c.o.br_dece);
 
     Registruj(&c, UREDJAJ_A, Uloga::UREDJAJ, 1001, 0);
     PROVERI(Sledeca(&c, TipPoruke::REGISTER_ACK, UREDJAJ_A, &p));
@@ -151,9 +181,19 @@ TEST(Obrada_RoditeljAktivanTekPosleAck)
     PROVERI_JEDNAKO(1, c.o.brojaci.odbijenih_registracija);
 
     Ack(&c, RODITELJ, StatusRegistracije::PRIHVACEN, 3);
-    PROVERI_JEDNAKO(3, c.o.parent_id);
     Zatrazi(&c, UREDJAJ_A, 5, 1000, 5000);
-    PROVERI(Upitano(&c, 1, 1000, 4700));
+    PROVERI(Odgovoreno(&c, UREDJAJ_A, 5, Razlog::BEZ_RODITELJA, 0));
+
+    const IdVeze nova = {60, 6};
+    Dogadjaj(&c, TipPoruke::PARENT_UP, nova);
+    Ack(&c, nova, StatusRegistracije::PRIHVACEN, 3);
+    PROVERI_JEDNAKO(3, c.o.parent_id);
+    Zatrazi(&c, UREDJAJ_A, 6, 1000, 5000);
+    Poruka p;
+    PROVERI(Sledeca(&c, TipPoruke::POWER_REQ, nova, &p));
+    PROVERI_JEDNAKO(1, p.telo.req.req_id);
+    PROVERI_JEDNAKO(1000, p.telo.req.snaga);
+    PROVERI_JEDNAKO(4700, p.telo.req.rok_ms);
     PROVERI(Stanje(&c, 0, 0, 1000, 1000));
     Oslobodi(&c);
 }

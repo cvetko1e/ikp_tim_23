@@ -36,7 +36,7 @@ ID-jevi: 1 je koren, 2 Region 1, 3 Region 2, 4 Podregion (ispod Regiona 2). Ure�
 | T4-A5 | 40 uređaja na obe grane, Izvor se nasilno ugasi usred rada i pokrene ponovo | stare poruke ne menjaju stanje, H deteta je jednako dodeli | 0 prekršaja, 0 grešaka protokola, dodele jednake na svim vezama | prolazi |
 | T4-Z | Region 1 drži svih 100 kW korena i **uredno** se ugasi, a Region 2 traži 100 kW | nema preklapanja | Region 2 dobija snagu 2,02–2,03 s pošto je uređaj prestao da je koristi | prolazi |
 | T4-Z | isto, ali se Region 1 **nasilno** ugasi | nema preklapanja | 2,03–2,06 s | prolazi |
-| T4-Z | opoziv odložen preko 2 s | izmeriti trajanje preklapanja | | nije urađeno |
+| T4-Z | isto, ali uređaj na Regionu 1 ne čita poruke, pa opoziv vidi tek posle 0,5, 4,5 i 9,5 s | preklapanje postoji kada opoziv kasni više od 2 s (poznato ograničenje) | preklapanja nema, pa 2,5 s, pa 7,5 s (vidi Odložen opoziv) | izmereno |
 | T4-K1 | Izvor → 1 → 2, B Regiona 20.000 kW. Na Regionu 100 uređaja po 100 zahteva od 1 do 20 kW | svi odgovori stižu | 10.000 od 10.000, p99 2,91–3,37 ms | prolazi |
 | T4-K1 | isto, dok na istom Regionu spor klijent (`--spor`, 10.000 zahteva) ne čita odgovore | ostali napreduju, spor klijent se odvaja (bafer preko 64 KB ili 5 s bez pražnjenja) | ostalih 100 uređaja: 10.000 od 10.000, p99 3,21–3,35 ms. Spor klijent je odvojen u sva tri pokretanja (`sporih klijenata 1`) | prolazi |
 | T4-K2 | Drugi agregator sa ID-jem 2 ispod korena dok pravi agregator 2 radi, 7 s | `DUPLI_ID` samo za novu vezu, pravi agregator 2 radi dalje, bez povezivanja u krug | 4 odbijene registracije za 7 s, novi pokušaj oko 2 s posle prekida. Uređaji na pravom agregatoru 2: 1.000 od 1.000 odobreno | prolazi |
@@ -72,6 +72,35 @@ dokazuju testovi bez soketa:
 Pun red i dvostruko zatvaranje se sa pravim programima ne vide spolja. U svim pokretanjima T4-K
 svaki proces je izašao sam, sa očekivanim izlaznim kodom (0, odnosno 3 za Potrošač čiji test nije
 završen), bez pada i bez preostalih procesa.
+
+## Odložen opoziv (T4-Z)
+
+Karantin od 2 s pretpostavlja da uređaji redovno čitaju poruke (DIZAJN, Prekid veze, Ograničenje).
+Ovde je ta pretpostavka namerno prekršena, da se izmeri koliko traje preklapanje.
+
+**Tok:** koren ima 100 kW. Uređaj A na Regionu 1 dobije svih 100 kW i prestane da čita (`--spor`).
+Region 1 se zatim ugasi, a uređaj B na Regionu 2 stalno traži 100 kW. Vremena su od gašenja Regiona 1,
+opseg iz tri pokretanja:
+
+| Region 1 ugašen | A prestaje da koristi snagu | B dobija snagu | Obojica je koriste |
+|-|-|-|-|
+| uredno | 0,52–0,53 s | 2,11–2,14 s | 0 |
+| uredno | 4,52–4,53 s | 2,00–2,03 s | 2,50–2,52 s |
+| uredno | 9,53–9,55 s | 2,00–2,03 s | 7,52–7,53 s |
+| nasilno | 0,53–0,55 s | 2,03–2,08 s | 0 |
+| nasilno | 4,53 s | 2,00–2,05 s | 2,48–2,53 s |
+| nasilno | 9,53 s | 2,00–2,13 s | 7,41–7,53 s |
+
+- **Preklapanje traje koliko opoziv kasni, umanjeno za 2 s.** Dok kasni manje od 2 s, preklapanja
+  nema. Gornje granice nema: zavisi samo od toga kada uređaj ponovo počne da čita.
+- **Na osnovu čega je snaga ponovo dodeljena:** samo na osnovu isteka karantina. U tragu korena su svi
+  raniji zahtevi Regiona 2 odbijeni sa `BUDZET` (214 u 18 pokretanja), a nijedan nije odobren pre
+  2,00 s posle prekida.
+- **Koren to ne može da primeti.** Njegova evidencija je sve vreme ispravna i prijavljuje 0 prekršaja.
+  Preklapanje se vidi samo poređenjem CSV-ova oba uređaja (`odgovor_ms` i `kraj_ms`).
+
+Tokom preklapanja su uređaji zajedno koristili 200 kW uz budžet od 100 kW.
+Rešenje bi bilo ograničeno trajanje odobrenja (Potencijalna unapređenja).
 
 ## Dodela roditelja i H deteta
 
@@ -242,6 +271,13 @@ Potrosac.exe --agregator 127.0.0.1:6002 --prvi-id 1030 --snaga 120
 
 Za T4-A3 Izvoru dodati `--kasnjenje-ms 6000` i povezati četiri agregatora u niz. Nasilno gašenje
 je `taskkill /F /PID`.
+
+Za odložen opoziv (T4-Z) uređaj A se pokreće ovako, sa N = 1000, 5000 ili 10000, a Region 1 se gasi oko
+0,5 s kasnije:
+
+```
+Potrosac.exe --agregator 127.0.0.1:6002 --prvi-id 1000 --snaga 100 --zadrzavanje-ms 60000 --spor --spor-ms N --csv a.csv
+```
 
 Za T4-K1 (Izvor na 7000, koren ID 1 na 7001, Region ID 2 na 7002 sa budžetom 20000):
 

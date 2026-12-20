@@ -35,6 +35,7 @@
     <Import Project="..\zajednicko.props" />
   </ImportGroup>
   <ItemGroup>
+    <ClInclude Include="izvor.h" />
     <ClInclude Include="mreza.h" />
     <ClInclude Include="mapa_veza.h" />
     <ClInclude Include="cvor.h" />
@@ -48,6 +49,7 @@
     <ClInclude Include="izvestaj.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="izvor.cpp" />
     <ClCompile Include="mreza.cpp" />
     <ClCompile Include="mapa_veza.cpp" />
     <ClCompile Include="cvor.cpp" />

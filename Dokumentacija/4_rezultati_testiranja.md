@@ -59,8 +59,11 @@ korena. Uz prag 0 sav višak mora da se vrati Izvoru.
 
 U svih šest pokretanja: 10.000 jedinstvenih parova, svaki sa jednim odgovorom, bez izgubljenih i
 duplih; svi odbijeni zahtevi imaju razlog BUDZET; na sva četiri agregatora „Prekršaja: 0,
-invarijante važe“; Potrošač vraća izlazni kod 0. Primer završnog stanja (prag 30%, prvo
-pokretanje), iz prikaza Izvora:
+invarijante važe“; Potrošač vraća izlazni kod 0. Budžet je proveren i sa strane uređaja, iz
+CSV-a Potrošača: najveća istovremena potrošnja (od prijema odobrenja do RELEASE) kroz svih šest
+pokretanja je 249,99 od 250 kW na Regionu 1 i 24,99 od 25 kW na Podregionu; isti rezultat je
+dobila i Aleksa svojom skriptom. Primer završnog stanja (prag 30%, prvo pokretanje), iz prikaza
+Izvora:
 
 | Čvor | B | H | U | R | W | Zbir H dece |
 |-|-|-|-|-|-|-|

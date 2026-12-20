@@ -23,6 +23,11 @@
 7. **Bezbednost.** Protokol nema autentifikaciju ni šifrovanje: bilo ko ko može da se poveže može
    da se predstavi kao uređaj. Za rad van jednog računara potrebni su TLS i provera identiteta
    čvorova i uređaja.
-8. **Trajno beleženje i nadzor.** Stanje se danas vidi samo na konzoli Izvora i u završnom ispisu
+8. **Prilagodljiv prag viška.** Prag vraćanja viška je danas fiksan (podrazumevano 30% B).
+   Stress test 2 pokazuje da je odobrenje iz rezerve ulaznog agregatora do oko četiri puta brže
+   od odobrenja preko Izvora (p50 bez opterećenja 0,14 ms prema 0,42–0,60 ms). Agregator bi
+   mogao da prag menja prema skorašnjoj potražnji: da čuva veću rezervu dok zahtevi često stižu,
+   a da je vraća roditelju kada potražnja opadne, pa bi snaga ostala dostupna drugim granama.
+9. **Trajno beleženje i nadzor.** Stanje se danas vidi samo na konzoli Izvora i u završnom ispisu
    agregatora. Izvoz brojača (odobreno, odbijeno, kašnjenja) u performance counter-e ili u fajl
    tokom rada olakšao bi praćenje velikog sistema.

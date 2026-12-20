@@ -16,8 +16,8 @@ nisu ovde.
   ispis broja pokušaja povezivanja u Agregatoru, MinGW g++ 15.2 (`-O1`), AMD Ryzen 7 5700X3D
   (16 logičkih procesora), 24 GB, Windows 10 IoT Enterprise LTSC (19044). I ovde je svaki
   scenario pokrenut tri puta, sa istim ishodom, i naveden je opseg. Vreme gašenja je od slanja
-  `q` ili Ctrl+C u konzolu programa do izlaska procesa, a meri ga pomoćna skripta koja nije u
-  repozitorijumu.
+  `q` ili Ctrl+C u konzolu programa do izlaska procesa, a meri ga skripta
+  `alati/merenja/t4k.py`.
 
 ID-jevi: 1 je koren, 2 Region 1, 3 Region 2, 4 Podregion (ispod Regiona 2). Uređaji su od 1000.
 

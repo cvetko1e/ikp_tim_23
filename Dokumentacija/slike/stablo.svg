@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="660" viewBox="0 0 1000 660" font-family="Arial, Helvetica, sans-serif"><defs><marker id="vrh" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#333"/></marker><marker id="rep" markerWidth="10" markerHeight="8" refX="1" refY="4" orient="auto"><path d="M10,0 L0,4 L10,8 z" fill="#333"/></marker></defs><rect width="1000" height="660" fill="white"/><rect x="370" y="20" width="260" height="70" rx="6" fill="#f2f2f2" stroke="#777777" stroke-width="1.6"/>
+<text x="500.0" y="51.5" font-size="15" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Izvor (ID 0)</text>
+<text x="500.0" y="68.5" font-size="12.5" font-weight="normal" text-anchor="middle" fill="#1a1a1a">Data destination, port 6000</text>
+<rect x="370" y="140" width="260" height="70" rx="6" fill="#dbe8f5" stroke="#1f4e79" stroke-width="1.6"/>
+<text x="500.0" y="171.5" font-size="15" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Koren (država), ID 1</text>
+<text x="500.0" y="188.5" font-size="12.5" font-weight="normal" text-anchor="middle" fill="#1a1a1a">B = 600 kW, port 6001</text>
+<rect x="110" y="270" width="260" height="70" rx="6" fill="#dbe8f5" stroke="#1f4e79" stroke-width="1.6"/>
+<text x="240.0" y="301.5" font-size="15" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Region 1, ID 2</text>
+<text x="240.0" y="318.5" font-size="12.5" font-weight="normal" text-anchor="middle" fill="#1a1a1a">B = 250 kW, port 6002</text>
+<rect x="630" y="270" width="260" height="70" rx="6" fill="#dbe8f5" stroke="#1f4e79" stroke-width="1.6"/>
+<text x="760.0" y="301.5" font-size="15" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Region 2, ID 3</text>
+<text x="760.0" y="318.5" font-size="12.5" font-weight="normal" text-anchor="middle" fill="#1a1a1a">B = 300 kW, port 6003</text>
+<rect x="630" y="400" width="260" height="70" rx="6" fill="#dbe8f5" stroke="#1f4e79" stroke-width="1.6"/>
+<text x="760.0" y="431.5" font-size="15" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Podregion, ID 4</text>
+<text x="760.0" y="448.5" font-size="12.5" font-weight="normal" text-anchor="middle" fill="#1a1a1a">B = 200 kW, port 6004</text>
+<rect x="110" y="400" width="260" height="70" rx="6" fill="#e6f2e6" stroke="#2f6b2f" stroke-width="1.6"/>
+<text x="240.0" y="431.5" font-size="15" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Potrošač, prva grupa</text>
+<text x="240.0" y="448.5" font-size="12.5" font-weight="normal" text-anchor="middle" fill="#1a1a1a">uređaji 1000–1049</text>
+<rect x="630" y="530" width="260" height="70" rx="6" fill="#e6f2e6" stroke="#2f6b2f" stroke-width="1.6"/>
+<text x="760.0" y="561.5" font-size="15" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Potrošač, druga grupa</text>
+<text x="760.0" y="578.5" font-size="12.5" font-weight="normal" text-anchor="middle" fill="#1a1a1a">uređaji 1050–1099</text>
+<path d="M500,140 L500,90" fill="none" stroke="#333" stroke-width="1.5" marker-start="url(#rep)" marker-end="url(#vrh)"/>
+<path d="M420,210 L260,270" fill="none" stroke="#333" stroke-width="1.5" marker-start="url(#rep)" marker-end="url(#vrh)"/>
+<path d="M580,210 L740,270" fill="none" stroke="#333" stroke-width="1.5" marker-start="url(#rep)" marker-end="url(#vrh)"/>
+<path d="M760,340 L760,400" fill="none" stroke="#333" stroke-width="1.5" marker-start="url(#rep)" marker-end="url(#vrh)"/>
+<path d="M240,400 L240,340" fill="none" stroke="#333" stroke-width="1.5" marker-start="url(#rep)" marker-end="url(#vrh)"/>
+<path d="M760,530 L760,470" fill="none" stroke="#333" stroke-width="1.5" marker-start="url(#rep)" marker-end="url(#vrh)"/>
+<text x="110" y="525" font-size="13" fill="#444">Obe grupe uređaja su u jednom procesu Potrošača</text>
+<text x="110" y="543" font-size="13" fill="#444">(--agregator i --agregator2),</text>
+<text x="110" y="561" font-size="13" fill="#444">pa sve niti kreću istovremeno.</text></svg>

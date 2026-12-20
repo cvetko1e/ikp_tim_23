@@ -7,8 +7,8 @@ su u dokumentu PODELA_RADA.
 
 | Folder | Vrsta | Sadržaj |
 |-|-|-|
-| `Common/` | statička biblioteka | zajednički tipovi i konstante, konfiguracija, strukture podataka (kružni bafer, red, ...) |
-| `Network/` | statička biblioteka | protokol (serijalizacija poruka), soketi i buđenje (K6), T_accept i T_io (K7), T_send (K8) |
+| `Common/` | statička biblioteka | zajednički tipovi i konstante, konfiguracija, strukture podataka (kružni bafer, red, ...), T_tajmer (K9) |
+| `Network/` | statička biblioteka | protokol (serijalizacija poruka), soketi i buđenje (K6), T_accept i T_io (K7), T_send (K8), T_roditelj i životni ciklus čvora (K9) |
 | `Agregator/` | program | isti `.exe` za koren, region i podregion |
 | `Izvor/` | program | Data destination, priključen na koren |
 | `Potrosac/` | program | simulator uređaja (Data source) |
@@ -16,6 +16,24 @@ su u dokumentu PODELA_RADA.
 | `alati/` | skripte | `build_mingw.sh` za brzu proveru bez Visual Studio-a |
 
 `Common` ne zavisi od `Network`. Programi i testovi zavise od obe biblioteke.
+
+## Pokretanje Agregatora
+
+```
+Agregator.exe --id N --port P --budzet KW --roditelj IP:PORT [--prag-viska PROCENAT]
+```
+
+Agregator se povezuje sa roditeljem (drugi Agregator ili Izvor) i ponavlja pokušaj svake 1 s.
+Posle prekida veze se sam ponovo poveže. Gasi se tasterom `q` ili sa Ctrl+C (uredno gašenje,
+DIZAJN.md). Dok Aleksina obrada (A4, A5) ne stigne, Agregator koristi privremenu obradu
+(`Network/privremena_obrada.h`): registruje decu i roditelja, ali ne raspoređuje snagu.
+
+Primer sa dva agregatora na jednom računaru (koren nema Izvor, pa samo pokušava da se poveže):
+
+```
+Agregator.exe --id 1 --port 6001 --budzet 100 --roditelj 127.0.0.1:6000
+Agregator.exe --id 2 --port 6002 --budzet 50 --roditelj 127.0.0.1:6001
+```
 
 ## Build
 

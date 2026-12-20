@@ -57,6 +57,9 @@
     <ClCompile Include="test_bajt_bafer.cpp" />
     <ClCompile Include="test_mapa_veza.cpp" />
     <ClCompile Include="test_slanje.cpp" />
+    <ClCompile Include="test_tajmer.cpp" />
+    <ClCompile Include="test_roditelj.cpp" />
+    <ClCompile Include="test_cvor.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Common\Common.vcxproj">

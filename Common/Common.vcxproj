@@ -48,6 +48,7 @@
     <ClInclude Include="kruzni_bafer.h" />
     <ClInclude Include="red.h" />
     <ClInclude Include="bajt_bafer.h" />
+    <ClInclude Include="tajmer.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="tipovi.cpp" />
@@ -61,6 +62,7 @@
     <ClCompile Include="stablo.cpp" />
     <ClCompile Include="red.cpp" />
     <ClCompile Include="bajt_bafer.cpp" />
+    <ClCompile Include="tajmer.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

@@ -102,6 +102,7 @@ void PreuzmiNoveVeze(NitIo* n)
         memset(v, 0, sizeof(VezaIo));
         v->id = nv.id;
         v->roditelj = nv.roditelj;
+        v->proveri = true;
         const bool ima_bafer = KruzniBafer_Inicijalizuj(&v->rx, Konst::RX_BAFER_B);
         // Veza se dodaje i kada nema memorije za bafer: tada se odmah prijavljuje prekid, a
         // soket i dalje zatvara T_send, kao za svaki drugi prekid.
@@ -236,17 +237,25 @@ unsigned __stdcall NitIo_Petlja(void* arg)
         if (n->ulaz_zatvoren) {
             continue;
         }
-        if (spremno > 0) {
-            for (uint32_t i = 0; i < n->broj_veza && !n->ulaz_zatvoren;) {
-                VezaIo* v = &n->veze[i];
-                if (FD_ISSET(v->id.soket, &citanje) && CitajVezu(n, v) && !n->ulaz_zatvoren &&
-                    PrijaviPrekid(n, i)) {
-                    continue;  // na mesto i je došla poslednja veza; nju nije bilo u select()
-                }
-                ++i;
-            }
-        }
         PreuzmiNoveVeze(n);
+
+        // Lokalni shutdown() koji T_send pozove za sporu ili prekinutu vezu ne budi select().
+        // Zato T_send posle njega pozove Mreza_ProbudiIo, koja postavi citaj_sve, a nit tada
+        // proba recv() na svim vezama (prekinuta odmah vraća WSAESHUTDOWN, ostale
+        // WSAEWOULDBLOCK). Zastavica se gleda posle svakog select()-a, i posle isteka, pa
+        // prekid ne zavisi od toga da li je UDP buđenje stiglo. Tek preuzete veze (proveri) se
+        // čitaju odmah, jer je T_send mogao da ih prekine dok su čekale u redu novih veza.
+        const bool citaj_sve = InterlockedExchange(&n->citaj_sve, 0) != 0;
+        for (uint32_t i = 0; i < n->broj_veza && !n->ulaz_zatvoren;) {
+            VezaIo* v = &n->veze[i];
+            const bool citaj = citaj_sve || v->proveri ||
+                               (spremno > 0 && FD_ISSET(v->id.soket, &citanje));
+            v->proveri = false;
+            if (citaj && CitajVezu(n, v) && !n->ulaz_zatvoren && PrijaviPrekid(n, i)) {
+                continue;  // na mesto i je došla poslednja veza; proverava se u istom prolazu
+            }
+            ++i;
+        }
     }
 
     // Korak 4 gašenja: zatvoriti sokete koji su još u skupu ove niti.
@@ -416,6 +425,25 @@ bool Mreza_PredajVezu(Mreza* m, const IdVeze* id, bool roditelj)
         InterlockedIncrement64(&m->odbijeno);
     }
     return predato;
+}
+
+void Mreza_ProbudiIo(Mreza* m)
+{
+    if (m == nullptr || !m->pokrenuta) {
+        return;
+    }
+    EnterCriticalSection(&m->cs);
+    for (uint32_t i = 0; i < m->broj_niti; ++i) {
+        // Zastavica pre buđenja: i ako UDP datagram ne stigne, nit je vidi posle isteka select().
+        InterlockedExchange(&m->niti[i]->citaj_sve, 1);
+        Budjenje_Posalji(&m->niti[i]->budjenje);
+    }
+    LeaveCriticalSection(&m->cs);
+}
+
+void Mreza_ProbudiIoPovratno(void* mreza)
+{
+    Mreza_ProbudiIo(static_cast<Mreza*>(mreza));
 }
 
 void Mreza_ZaustaviPrijem(Mreza* m)

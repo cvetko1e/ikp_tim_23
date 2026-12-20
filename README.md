@@ -8,7 +8,7 @@ su u dokumentu PODELA_RADA.
 | Folder | Vrsta | Sadržaj |
 |-|-|-|
 | `Common/` | statička biblioteka | zajednički tipovi i konstante, konfiguracija, strukture podataka (kružni bafer, red, ...) |
-| `Network/` | statička biblioteka | protokol (serijalizacija poruka), soketi i buđenje (K6), T_accept i T_io (K7) |
+| `Network/` | statička biblioteka | protokol (serijalizacija poruka), soketi i buđenje (K6), T_accept i T_io (K7), T_send (K8) |
 | `Agregator/` | program | isti `.exe` za koren, region i podregion |
 | `Izvor/` | program | Data destination, priključen na koren |
 | `Potrosac/` | program | simulator uređaja (Data source) |

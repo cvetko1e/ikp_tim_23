@@ -17,6 +17,8 @@
  * 4. Kada recv() vrati 0 ili grešku, ili stigne neispravan format, T_io izbaci soket iz svog
  *    skupa i stavi DISCONNECT (za roditelja PARENT_DOWN) sa istim IdVeze. Soket NE zatvara:
  *    zatvara ga T_send na ZATVORI, posle čišćenja stanja u T_obrada (DIZAJN, Ko zatvara soket).
+ *    Isto važi kada vezu prekine T_send (spor klijent ili PREKINI): shutdown() pa
+ *    Mreza_ProbudiIo, posle čega recv() vrati grešku.
  *
  * T_io niti nastaju po potrebi: nova veza ide prvoj niti koja ima manje od 63 veze, a kada
  * su sve pune, pokreće se nova (najviše Konst::MAX_TIO_NITI). Tako je k = ⌈broj veza / 63⌉.
@@ -43,6 +45,7 @@ struct Mreza;
 struct VezaIo {
     IdVeze      id;
     bool        roditelj;  ///< veza ka roditelju: PARENT_UP i PARENT_DOWN umesto DISCONNECT
+    bool        proveri;   ///< tek preuzeta: probati recv() odmah, bez čekanja na select()
     KruzniBafer rx;        ///< bajtovi koji još ne čine celu poruku
 };
 
@@ -53,6 +56,7 @@ struct NitIo {
     Budjenje      budjenje;
     RedSoketa     nove;
     volatile LONG zauzeto;  ///< aktivne veze + predate a još nepreuzete (≤ MAX_VEZA_PO_TIO)
+    volatile LONG citaj_sve;  ///< Mreza_ProbudiIo: u sledećem prolazu probati recv() na svim vezama
 
     // Sledeća polja menja samo T_io nit.
     VezaIo        veze[Konst::MAX_VEZA_PO_TIO];
@@ -84,7 +88,8 @@ struct Mreza {
     volatile LONG64 nema_memorije;   ///< Red_Stavi nije uspeo da proširi red; događaj je ponovljen
 };
 
-/// Presek brojača u jednom trenutku.
+/// Vrednosti brojača. Svaki brojač se čita atomski, ali zajedno nisu presek iz istog
+/// trenutka: niti ih menjaju i dok se čitaju.
 struct MrezaBrojaci {
     uint32_t niti_io;
     uint32_t aktivnih_veza;  ///< zbir NitIo::zauzeto
@@ -115,6 +120,19 @@ IdVeze Mreza_NoviId(Mreza* m, SOCKET s);
 /// sam, nego stavlja ZATVORI u izlazni red, da bi ga T_send zatvorio posle te poruke i da
 /// Windows ne bi isti handle dodelio novoj vezi pre nego što T_send završi sa starom.
 bool Mreza_PredajVezu(Mreza* m, const IdVeze* id, bool roditelj);
+
+/// Traži od svih T_io niti da u sledećem prolazu pokušaju recv() na svakoj svojoj vezi, a ne
+/// samo na onima koje je select() označio, i budi ih. T_send ovo poziva posle shutdown() spore
+/// ili prekinute veze: lokalni shutdown() ne budi select() u drugoj niti, a recv() posle njega
+/// vraća WSAESHUTDOWN, pa T_io odmah prijavi DISCONNECT (ili PARENT_DOWN). Zahtev se pamti u
+/// zastavici, pa važi i ako UDP buđenje ne uspe (tada najkasnije posle SELECT_TIMEOUT_MS).
+/// Bezbedno iz bilo koje niti između Mreza_Pokreni i Mreza_Oslobodi, i nad nuliranom
+/// strukturom pre Mreza_Pokreni. Mreza_Oslobodi se sme pozvati tek kada niko više ne poziva
+/// ovu funkciju (na agregatoru: posle Slanje_Zaustavi).
+void Mreza_ProbudiIo(Mreza* m);
+
+/// Mreza_ProbudiIo sa potpisom povratnog poziva za Slanje_Pokreni (kontekst je Mreza*).
+void Mreza_ProbudiIoPovratno(void* mreza);
 
 /// Korak 1 gašenja: zaustavlja T_accept, čeka je i zatvara slušajući soket. Bezbedno dvaput.
 void Mreza_ZaustaviPrijem(Mreza* m);

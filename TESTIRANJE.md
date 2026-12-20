@@ -1,8 +1,7 @@
 # Testiranje sa pravim programima
 
-Rezultati malih scenarija T4, poređenje dodela i trag jednog zahteva (zadatak A7). Scenariji i
-očekivani ishodi su iz dokumenta PODELA_RADA, odeljak 6. Konačna merenja za stress testove i UMDH
-nisu ovde.
+Rezultati malih scenarija T4, poređenje dodela, trag jednog zahteva i stress test 2. Scenariji i
+očekivani ishodi su iz dokumenta PODELA_RADA, odeljak 6. Stress test 1 i UMDH nisu ovde.
 
 ## Uslovi
 
@@ -88,6 +87,114 @@ Raspodela svih 3.535 odobrenih zahteva iz ovog merenja:
 | `pokriven` | 409 |
 | `druga_snaga` | 478 |
 | `bez_putanje` | 0 |
+
+## Stress test 2: vreme odobravanja
+
+Meri se koliko uređaj čeka odobrenje kada ga daje ulazni agregator, koren ili Izvor, sa Regiona 1
+(dubina do korena 2) i sa Podregiona (dubina 3). Kod je `main` (`faaaf89`), v142 Release x64.
+
+**Postavka:** celo stablo, Izvor i koren sa 9.000 kW, ostali čvorovi sa 4.000 kW, zahtevi od 1 do
+5 kW. Budžeti su veliki da se ništa ne bi odbijalo. Pre merenja je pušteno 100 uređaja, da se napravi
+rezerva, i proveren je prikaz Izvora:
+
+| Slučaj | `--prag-viska` korena | ostali čvorovi | Početno stanje |
+|-|-|-|-|
+| ulazni agregator | 100 | 100 | rezerva na Regionu 1 i Podregionu |
+| koren | 100 | 0 | rezerva samo na korenu, ostali H = 0 |
+| Izvor | 0 | 0 | svi H = 0 |
+
+Sve je izmereno u tri kruga i rezultati su spojeni. Vremena su u milisekundama (QPC u Potrošaču), a u
+tabele ulaze samo zahtevi sa dokazanom putanjom.
+
+### Bez opterećenja
+
+Jedan uređaj na jednoj grani, 1.000 zahteva po krugu. Svi zahtevi su završili u ciljnoj grupi.
+
+| Odobrava | Ulaz | Uzoraka | p50 | p95 | p99 | max |
+|-|-|-|-|-|-|-|
+| ulazni agregator | Region 1 | 3.000 | 0,146 | 0,216 | 0,249 | 1,016 |
+| ulazni agregator | Podregion | 3.000 | 0,141 | 0,210 | 0,241 | 0,364 |
+| koren | Region 1 | 3.000 | 0,362 | 0,452 | 0,500 | 3,561 |
+| koren | Podregion | 3.000 | 0,571 | 0,695 | 0,753 | 10,511 |
+| Izvor | Region 1 | 3.000 | 0,421 | 0,617 | 0,679 | 5,668 |
+| Izvor | Podregion | 3.000 | 0,598 | 0,849 | 0,906 | 2,043 |
+
+### Pod opterećenjem, 10 uređaja po 1.000 zahteva
+
+| Odobrava | Ulaz | Uzoraka | p50 | p95 | p99 | max |
+|-|-|-|-|-|-|-|
+| ulazni agregator | Region 1 | 15.000 | 0,209 | 0,332 | 0,417 | 6,050 |
+| ulazni agregator | Podregion | 15.000 | 0,211 | 0,338 | 0,421 | 8,815 |
+| koren | Region 1 | 8.283 | 0,366 | 0,519 | 0,599 | 15,404 |
+| koren | Podregion | 7.685 | 0,555 | 0,746 | 0,828 | 16,035 |
+| Izvor | Region 1 | 3.026 | 0,510 | 0,659 | 0,759 | 23,508 |
+| Izvor | Podregion | 6.340 | 0,685 | 0,880 | 0,958 | 16,460 |
+
+### Pod opterećenjem, 100 uređaja po 100 zahteva
+
+| Odobrava | Ulaz | Uzoraka | p50 | p95 | p99 | max |
+|-|-|-|-|-|-|-|
+| ulazni agregator | Region 1 | 14.843 | 0,545 | 1,159 | 1,414 | 1,891 |
+| ulazni agregator | Podregion | 14.881 | 0,498 | 1,110 | 1,388 | 1,853 |
+| koren | Region 1 | 888 | 0,508 | 1,501 | 1,803 | 1,905 |
+| koren | Podregion | 797 | 0,742 | 1,485 | 1,672 | 1,816 |
+| Izvor | Region 1 | 509 | 0,787 | 1,503 | 1,642 | 3,624 |
+| Izvor | Podregion | 1.072 | 0,858 | 1,574 | 1,798 | 1,898 |
+
+### Svi zahtevi po grupama
+
+Po 30.000 zahteva u svakom redu. Nema odbijenih, isteklih, izgubljenih ni zahteva bez dokazane putanje.
+
+| Slučaj | Uređaja | ciljna grupa | `pokriven` | `druga_snaga` | ostalo |
+|-|-|-|-|-|-|
+| ulazni agregator | 10 | 30.000 | 0 | 0 | 0 |
+| ulazni agregator | 100 | 29.724 | 135 | 126 | 15 (`izvor`) |
+| koren | 10 | 15.968 | 5.883 | 8.149 | 0 |
+| koren | 100 | 1.685 | 18.599 | 9.710 | 6 (`izvor`) |
+| Izvor | 10 | 9.366 | 8.379 | 12.255 | 0 |
+| Izvor | 100 | 1.581 | 17.888 | 10.531 | 0 |
+
+Sa više uređaja zahtevi sve češće dele snagu iz tuđih upita i povrata, pa sve manje njih zaista čeka
+odgovor na svoj upit.
+
+### Opterećenje računara
+
+Proseci iz PerfMon brojača, na svake 1 s. „Mirno“ je stanje kada stablo radi, a uređaja nema.
+
+| Slučaj | Opterećenje | CPU ceo računar | TCP segmenata/s | Promena konteksta/s: sistem | naši programi | Niti | Memorija |
+|-|-|-|-|-|-|-|-|
+| ulazni agregator | mirno | 13,2% | 136 | 31.269 | 399 | 35 | 31 MB |
+| ulazni agregator | 10 uređaja | 13,9% | 3.398 | 26.670 | 2.254 | 50 | 33 MB |
+| ulazni agregator | 100 uređaja | 17,5% | 9.516 | 38.257 | 3.799 | 140 | 37 MB |
+| koren | mirno | 12,8% | 40 | 20.848 | 398 | 35 | 31 MB |
+| koren | 10 uređaja | 15,5% | 5.646 | 46.696 | 3.575 | 50 | 33 MB |
+| koren | 100 uređaja | 13,5% | 11.165 | 48.561 | 4.900 | 140 | 37 MB |
+| Izvor | mirno | 12,4% | 59 | 26.027 | 395 | 35 | 31 MB |
+| Izvor | 10 uređaja | 12,1% | 7.307 | 36.933 | 4.208 | 50 | 33 MB |
+| Izvor | 100 uređaja | 10,9% | 12.911 | 31.575 | 5.609 | 140 | 37 MB |
+
+Niti i memorija su zbir za Izvor, četiri agregatora i Potrošač. CPU, TCP i prva kolona promena
+konteksta su za ceo računar, na kom su tokom merenja radili i drugi programi: zato je i „mirno“ oko
+13%. Broj niti, memorija i broj handle-ova agregatora tokom opterećenja se ne menjaju.
+
+### Zaključak
+
+- **Svaki agregator na putu do korena dodaje oko 0,2 ms.** Bez opterećenja p50 je 0,14 ms lokalno,
+  0,36 ms do korena sa Regiona 1 i 0,57 ms sa Podregiona. Upit Izvoru dodaje još 0,03–0,06 ms, što je
+  manje od razlike između krugova.
+- **Rezerva se isplati:** lokalno odobrenje sa Podregiona je oko četiri puta brže nego preko korena.
+- **I pod opterećenjem p99 je ispod 2 ms,** a rok je 5 s.
+
+### Napomene
+
+- **Razlike između krugova.** p50 istog merenja nije isti u svakom krugu: najveća razlika bez
+  opterećenja je 0,78 prema 0,46 ms (Izvor sa Podregiona). Najveća vremena, do 23,5 ms, su retki
+  pojedinačni slučajevi. Računar nije bio rezervisan samo za merenje. Za konačni izveštaj
+  merenje treba ponoviti sa ugašenim ostalim programima.
+- **Broj uzoraka.** Najmanji broj još nije dogovoren. Sa 10 uređaja svaka grupa ima bar 3.000 uzoraka
+  u tri kruga, ali za Izvor sa Regiona 1 dva kruga su pojedinačno imala manje od 1.000 (744 i 947).
+- **Provera.** Grupe i percentili su izračunati i odvojenom skriptom, za svih 198.000 zahteva, sa istim
+  rezultatom. Prekršaja budžeta nije bilo.
 
 ## Kako ponoviti
 
